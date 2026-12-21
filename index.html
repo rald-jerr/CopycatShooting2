@@ -143,6 +143,11 @@ button{margin-top:10px;padding:12px 34px;font-size:18px;font-weight:700;border:0
 .tm.dead{opacity:.32}.tm.dead i,.av.dead i{display:none}
 .av{width:42px;height:42px;position:relative;display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid #fff6;background:linear-gradient(135deg,#ff9aa2,#7d5cff)}
 .av.dead{opacity:.4}
+.tm.dead{opacity:1;background:#0006;border-color:#fff3}.tm.dead>svg{opacity:.32}
+.av.dead{opacity:1}.av.dead::before{content:'';position:absolute;inset:0;background:#000a}
+.tm em.rkc,.av em.rkc{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:7px;padding:0 5px;border-radius:3px;background:rgba(20,22,26,.9);color:#fff;font:800 11px/16px system-ui,sans-serif;white-space:nowrap}
+#rmvp{top:98px;z-index:30;left:50%;transform:translateX(-50%);white-space:nowrap;padding:6px 16px;border-radius:4px;background:rgba(20,22,26,.88);border:1px solid #f2c85b;color:#fff;font-size:15px;opacity:0;transition:opacity .3s}
+#rmvp b{color:#f2c85b}
 .av.has{background-image:var(--avt);background-size:cover;background-position:center}.av.has span{display:none}
 .avp{width:44px;height:44px;border-radius:50%;border:2px solid #fff6;background:linear-gradient(135deg,#ff9aa2,#7d5cff) center/cover;flex:none}.avp.has{background-image:var(--avt)}
 .tbx{min-width:74px;background:rgba(20,22,26,.92);text-align:center;padding:1px 8px}
@@ -152,7 +157,7 @@ button{margin-top:10px;padding:12px 34px;font-size:18px;font-weight:700;border:0
 .tbx b svg{width:16px;height:16px;fill:#ff4d4d}
 .tbx .sc{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:800;padding-bottom:2px}
 .tbx .sc i{font-style:normal}.tbx .d{color:#7db6ff}.tbx .a{color:#f2c85b}
-#hint{top:66px;width:100%;text-align:center;font-size:13px;color:#cdd3dc;font-weight:600}
+#hint{top:80px;width:100%;text-align:center;font-size:13px;color:#cdd3dc;font-weight:600}
 #money{bottom:18px;left:20px;font-size:28px;color:var(--tc);display:flex;align-items:center;gap:12px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(20,22,26,.85);border-radius:4px;padding:4px 10px;font-size:13px;color:#e6ebf3;letter-spacing:1px}
 .chip kbd{background:#5c8f2f;color:#fff;border-radius:3px;padding:1px 6px;font:700 12px system-ui}
@@ -468,6 +473,7 @@ button.cc b{color:#ffd35a;font-size:13px}
   <div class="hud" id="flash"></div>
   <div class="hud" id="scope"></div>
   <div class="hud" id="msg"></div>
+  <div class="hud" id="rmvp"></div>
   <div class="hud" id="kf"></div>
   <div class="hud" id="fps"></div>
   <div class="hud" id="shop"></div>
@@ -1662,7 +1668,7 @@ function updateBot(b,dt,diff){
       const bx=B.x-p.x,bz=B.z-p.z,bd=Math.hypot(bx,bz);b.g.rotation.y=Math.atan2(bx,bz);
       if(bd>1.3){if(bd<26)botNade(b,B.x,B.z,['fl']);navS(b,B.x,B.z,3.4,dt);b.df=0}
       else if(defOther(b)){b.df=0}
-      else{B.defuser=b;B.dfAt=b.dfT=performance.now();b.df+=dt;if(b.df>=(b.kit?5:10)){sfx(900,.4,'sine',.08);if(b.st)b.st.mn=Math.min(16000,(b.st.mn||0)+300);endRound('CT','CT defused the bomb! CT wins',3500)}}
+      else{B.defuser=b;B.dfAt=b.dfT=performance.now();b.df+=dt;if(b.df>=(b.kit?5:10)){sfx(900,.4,'sine',.08);if(b.st)b.st.mn=Math.min(16000,(b.st.mn||0)+300);B.dby=b.st;endRound('CT','CT defused the bomb! CT wins',3500)}}
     }
     else if(!B.planted&&isT&&B.holder==='drop'&&b===bombFetcher()){
       const dd=bombDrop();
@@ -1705,11 +1711,11 @@ function defOther(who){
   if(!d||d===who||performance.now()-B.dfAt>250)return false;
   return d==='me'?!dead:d.hp>0;
 }
-function clearBomb(){B.defuser=null;if(B.mesh){scene.remove(B.mesh);B.mesh=null}B.holder=null;B.planted=false;B.prog=0;B.t=0;B.rt=115;B.led=null}
+function clearBomb(){B.defuser=null;B.by=B.dby=null;if(B.mesh){scene.remove(B.mesh);B.mesh=null}B.holder=null;B.planted=false;B.prog=0;B.t=0;B.rt=115;B.led=null}
 function plantBomb(x,z,byP){
   if(byP)sess.pl++;else if(B.holder&&B.holder!=='me'&&B.holder!=='drop'&&B.holder.st)B.holder.st.mn=Math.min(16000,(B.holder.st.mn||0)+300);
   if(byP&&P.c4){P.c4=false;gunLook()}
-  B.planted=true;B.holder=null;B.t=MAPD.bt||40;B.x=x;B.z=z;B.y=GY(x,z,byP?P.gy+P.y:0);B.nb=0;B.prog=0;
+  B.by=byP?ROS.me[0]:(B.holder&&B.holder.st)||null;B.planted=true;B.holder=null;B.t=MAPD.bt||40;B.x=x;B.z=z;B.y=GY(x,z,byP?P.gy+P.y:0);B.nb=0;B.prog=0;
   const g=new THREE.Group();
   g.add(new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.32),new THREE.MeshLambertMaterial({color:0x3b4a2f})));
   B.led=new THREE.Mesh(new THREE.BoxGeometry(.08,.05,.08),new THREE.MeshBasicMaterial({color:0xff2020}));B.led.position.y=.12;g.add(B.led);
@@ -1732,7 +1738,9 @@ function tickBomb(dt){
   if(B.nb<=0){B.nb=.12+Math.max(0,B.t)/(MAPD.bt||40)*.9;sfx(B.t<10?1500:1100,.05,'square',.1,undefined,B.x,B.z);if(B.led){B.led.visible=true;const l=B.led;setTimeout(()=>{l.visible=false},60)}}
   if(B.t<=0){B.blasting=true;try{bombBlast()}finally{B.blasting=false}sfx(60,1,'sawtooth',.3,.3,B.x,B.z);sfxN(1,.4,500,B.x,B.z,.5);$('dmg').style.opacity=1;endRound('T','The bomb exploded! T wins',3500)}
 }
-const NAMES_ME=['You','Minh','Hai','An','Tu'],NAMES_EN=['Jim','Kyle','Liam','Max','Noah'];
+const BOT_POOL='FalleN yuurih YEKINDAR KSCERATO molodoy torzsi Spinx xertioN PR xelex sh1ro magixx tN1R zont1x donk apEX ropz ZywOo flameZ mezii Aleksib iM b1t w0nderful makazze huNter- NertZ r1nkle HeavyGod MATYS XANTARES woxic Jimpphat kyxsan Wicadia SunPayus xfl0ud dem0n Krabeni dziugss Boombl4 zorte S1ren d1Ledez Magnojez Ax1Le nafany BELCHONOKK fame ArtFr0st nin9 bLitz Techno 910 cobrazera NiKo TeSeS m0NESY KaiR0N- Xant3r robo khaN syph0 stavn sjuush Krimbo adamb xKacpersky HObbit FL1T Jame xiELO zweih arT dumau latto try NAF EliGE malbsMd JT Jorko device rain Gizmy sirah poiii phzy siuhy Staehr ryu frozen Twistzz Neityu jcobbb JBOEN s1mple Magisk asap Senzu mzinho alex666 npl kensizor esenthial s1zzi Brollan nilo susp MartinezSa Chr1zN'.split(' ');
+// bốc ngẫu nhiên n tên không trùng nhau (và không trùng tên người chơi)
+function pickNames(n){const me=String(CFG.name||'').toLowerCase(),a=BOT_POOL.filter(x=>x.toLowerCase()!==me);for(let i=0;i<n;i++){const j=i+(Math.random()*(a.length-i)|0);[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)}
 function diffLvl(){const M=[.5,.7,1,1.25,1.5,1.8,2.3],x=(botStr()-1)*6/9,i=Math.min(5,Math.floor(x)),m=M[i]+(M[i+1]-M[i])*(x-i);return Math.min(.95,(.4+round*.02)*m)} // nội suy theo level FACEIT 1–10
 // react: giây từ lúc thấy mục tiêu đến phát bắn đầu · ivl/rnd: nhịp bắn · acc/lo/hi: độ chính xác · sát thương, tốc bắn, tốc chạy: không scale theo level
 // hs: xác suất bắn trúng đầu · hunt: thời gian truy lùng sau khi mất dấu · mvr: mức bị ảnh hưởng khi bạn di chuyển
@@ -1746,7 +1754,7 @@ const BOTP=[
   {react:.07,ivl:.14,rnd:.1,acc:2.6,lo:.5,hi:.97,hs:.5,hunt:8,mvr:.1}];
 const BOT_AIM=.88; // <1: bot bắn hụt nhiều hơn
 const profFor=b=>BOTP[Math.round((botStr()-1)*6/9)]; // đồng đội và địch cùng độ khó, theo level FACEIT
-function mkRos(){const f=n=>({nm:n,k:0,a:0,d:0,alive:true,dmg:0,hs:0,rd:0,ka:0,k0:0,a0:0,mn:800});return{me:[CFG.name||'Player'].concat(NAMES_ME.slice(1)).map(f),en:NAMES_EN.map(f)}}
+function mkRos(){const f=n=>({nm:n,k:0,a:0,d:0,alive:true,dmg:0,hs:0,rd:0,ka:0,k0:0,a0:0,mn:800}),N=pickNames(9);return{me:[CFG.name||'Player'].concat(N.slice(0,4)).map(f),en:N.slice(4).map(f)}}
 let ROS=mkRos(),hist=[],mM=800;
 function credit(t,att,dmg,src){if(!att||dmg<=0)return;if(src==='he'||src==='mo'){const m=t.asT||(t.asT=new Map()),o=m.get(att)||{he:0,mo:0};o[src]+=dmg;m.set(att,o)}if(att===ROS.me[0]&&RT)RT.dmg+=dmg;if(RT&&t&&t!==P&&t.mate&&ROS.en.includes(att))(RT.dm||(RT.dm=[])).push({by:att,t:performance.now()/1000});att.dmg=(att.dmg||0)+dmg;(t.dmgBy||(t.dmgBy=new Map())).set(att,(t.dmgBy.get(att)||0)+dmg)}
 let eM=800,lcMe=1,lcEn=1,inOT=false,otW=0,otL=0,otN=0,note='';
@@ -1780,7 +1788,7 @@ function afterRound(won){
   }
   if(end){
     gameOver=true;firing=false;
-    const rw=commitMatch(end),up=rw.up,title=end>0?'Victory!':'Defeat',info='Score '+wins+' – '+losses+(inOT?' (overtime)':'')+', your kills: '+kills+'. +'+money(rw.gain)+', +'+rw.xp+' XP'+(rw.drop?', received 1 '+rw.drop:'')+'.'+(rw.rk?' '+rw.rk.msg:'')+(rw.qg?' Quests: +'+rw.qg+' 💎.':'')+(rw.ac.length?' 🏆 New achievements: '+rw.ac.join(', ')+' (+'+rw.gems+' 💎).':'')+(up.lv?' LEVEL UP '+SV.lv+'! +'+money(up.coins)+', +'+up.cases.join(', ')+(up.ukeys?', +'+up.ukeys+' Universal Key':'')+'.':'');
+    const rw=commitMatch(end),up=rw.up,title=end>0?'Victory!':'Defeat',info='Score '+wins+' – '+losses+(inOT?' (overtime)':'')+', your kills: '+kills+'. ⭐ Match MVP: '+matchMvp().r.nm+' ('+matchMvp().pt+' pts). +'+money(rw.gain)+', +'+rw.xp+' XP'+(rw.drop?', received 1 '+rw.drop:'')+'.'+(rw.rk?' '+rw.rk.msg:'')+(rw.qg?' Quests: +'+rw.qg+' 💎.':'')+(rw.ac.length?' 🏆 New achievements: '+rw.ac.join(', ')+' (+'+rw.gems+' 💎).':'')+(up.lv?' LEVEL UP '+SV.lv+'! +'+money(up.coins)+', +'+up.cases.join(', ')+(up.ukeys?', +'+up.ukeys+' Universal Key':'')+'.':'');
     // để người chơi thấy kết quả round cuối ~2.8s, rồi mới dọn màn hình và hiện bảng kết thúc
     setTimeout(()=>{
       if(!gameOver)return;
@@ -1794,10 +1802,10 @@ function afterRound(won){
   }
   return end;
 }
-function rosFold(){ROS.me.concat(ROS.en).forEach(r=>{r.rd++;if(r.k>r.k0||r.a>r.a0||r.alive)r.ka++})}
+function rosFold(){if(B.by)B.by.pl=(B.by.pl||0)+1;if(B.dby)B.dby.df=(B.dby.df||0)+1;ROS.me.concat(ROS.en).forEach(r=>{r.rd++;if(r.k>r.k0||r.a>r.a0||r.alive)r.ka++})}
 function endRound(w,txt,bonus){
   if(roundOver)return;
-  roundOver=true;rosFold();
+  roundOver=true;rosFold();roundMvp(w);
   const keep=!dead,won=w===side,g=settleEco(w,bonus);rtFold(keep,won);mapTally(w,side,won);
   hist.push({w,i:/exploded/.test(txt)?'💣':/defused/.test(txt)?'✂':/Time/.test(txt)?'⏱':'☠'});
   firing=false;
@@ -1944,11 +1952,29 @@ function worldTick(dt,diff){
   if(B.planted)tickBomb(dt);else{B.rt-=dt;if(B.rt<=0)endRound('CT','Time’s up – CT wins',3250)}
 }
 let lastTB='',lastMoney='';
+const rkTag=st=>{const n=st.k-(st.k0||0);return n>0?'<em class="rkc">☠ '+n+'</em>':''}; // số kill trong round hiện tại
+// MVP của round: người nhiều điểm nhất trong đội thắng (hoà điểm thì xét sát thương round đó)
+const MVP_PT={kill:2,assist:1,plant:2,defuse:3}; // chỉnh mức điểm ở đây
+let rmvpT=0;
+function roundScore(r){
+  const k=r.k-(r.k0||0),a=r.a-(r.a0||0),pl=B.by===r,df=B.dby===r,why=[];
+  if(k>0)why.push(k+(k>1?' kills':' kill'));if(a>0)why.push(a+(a>1?' assists':' assist'));if(pl)why.push('plant');if(df)why.push('defuse');
+  return{r,pt:k*MVP_PT.kill+a*MVP_PT.assist+(pl?MVP_PT.plant:0)+(df?MVP_PT.defuse:0),dmg:(r.dmg||0)-(r.dmg0||0),why};
+}
+// MVP cả trận: tổng điểm cả trận của cả 10 người (hoà điểm thì xét tổng sát thương, vẫn hoà thì ưu tiên bạn)
+const matchPts=r=>r.k*MVP_PT.kill+r.a*MVP_PT.assist+(r.pl||0)*MVP_PT.plant+(r.df||0)*MVP_PT.defuse;
+const matchMvp=()=>{const r=ROS.me.concat(ROS.en).sort((a,b)=>matchPts(b)-matchPts(a)||(b.dmg||0)-(a.dmg||0))[0];return{r,pt:matchPts(r)}};
+function roundMvp(w){
+  const m=(w===side?ROS.me:ROS.en).map(roundScore).sort((a,b)=>b.pt-a.pt||b.dmg-a.dmg)[0];
+  const why=m.why.length?m.why.join(', '):Math.round(m.dmg)+' damage';
+  const e=$('rmvp');e.innerHTML='⭐ ROUND MVP: <b>'+m.r.nm+'</b> · '+m.pt+' pts ('+why+')';e.style.opacity=1;
+  clearTimeout(rmvpT);rmvpT=setTimeout(()=>e.style.opacity=0,4500);
+}
 function bombHud(){
   const h=$('bh'),p=$('pr'),m=Math.max(0,Math.ceil(B.rt));
   const ct=side==='CT',defR=ct?ROS.me:ROS.en,atkR=ct?ROS.en:ROS.me,units=bots.concat(mates);
-  const tile=(st,cls)=>{const u=units.find(b=>b.st===st),hp=st.alive&&u?Math.max(0,u.hp):0;return '<div class="tm '+cls+(st.alive?'':' dead')+'">'+(cls==='def'?ROOK:SWORDS)+(ROS.me.includes(st)?'<i style="width:'+hp+'%"></i>':'')+'</div>'}; // máu đối thủ bị ẩn
-  const av=cls=>'<div class="av '+cls+(AVOK?' has':'')+(ROS.me[0].alive?'':' dead')+'"><span>'+(CFG.name||'P').slice(0,1).toUpperCase()+'</span><i style="width:'+Math.max(0,P.hp)+'%"></i></div>';
+  const tile=(st,cls)=>{const u=units.find(b=>b.st===st),hp=st.alive&&u?Math.max(0,u.hp):0;return '<div class="tm '+cls+(st.alive?'':' dead')+'">'+(cls==='def'?ROOK:SWORDS)+(ROS.me.includes(st)?'<i style="width:'+hp+'%"></i>':'')+rkTag(st)+'</div>'}; // máu đối thủ bị ẩn
+  const av=cls=>'<div class="av '+cls+(AVOK?' has':'')+(ROS.me[0].alive?'':' dead')+'"><span>'+(CFG.name||'P').slice(0,1).toUpperCase()+'</span><i style="width:'+Math.max(0,P.hp)+'%"></i>'+rkTag(ROS.me[0])+'</div>';
   const defM=defR.filter((st,i)=>!(ct&&i===0)).map(st=>tile(st,'def')).join(''),atkM=atkR.filter((st,i)=>!(!ct&&i===0)).map(st=>tile(st,'atk')).join('');
   const tmm=B.planted?'<b class="bomb">'+SVGC4+Math.ceil(Math.max(0,B.t))+'</b>':'<b class="'+(frz<=0&&m<=10?'low':'')+'">'+(frz>0?'0:'+String(Math.ceil(frz)).padStart(2,'0'):Math.floor(m/60)+':'+String(m%60).padStart(2,'0'))+'</b>';
   const html='<div class="tp">'+defM+(ct?av('def'):'')+'<div class="tbx">'+tmm+'<span class="sc"><i class="d">'+(ct?wins:losses)+'</i><i class="a">'+(ct?losses:wins)+'</i></span></div>'+(!ct?av('atk'):'')+atkM+'</div>';
@@ -1979,7 +2005,7 @@ function bombHud(){
 function startRound(){
   RT=mkRT();specB=null;specI=0;mates.concat(bots).forEach(m=>{if(m.g)m.g.visible=true});
   const oldMates=round>0?mates.slice():[];if(round>0)bots.concat(mates).forEach(b=>{const l=b.st&&b.st.lo;if(l&&b.hp>0){l.ar=Math.max(0,Math.ceil(b.armor||0));if(!l.ar)l.hm=false}});
-  ROS.me.concat(ROS.en).forEach(r=>{r.k0=r.k;r.a0=r.a});
+  ROS.me.concat(ROS.en).forEach(r=>{r.k0=r.k;r.a0=r.a;r.dmg0=r.dmg||0});
   round++;clearBomb();roundOver=false;siteG.visible=true;
   P.x=MAPD.spawn[side].x;P.z=MAPD.spawn[side].z;P.vx=0;P.vz=0;P.pp=0;P.py=0;P.shots=0;P.inacc=0;P.y=0;P.gy=0;P.vy=0;yaw=MAPD.spawn[side].z>0?0:Math.PI;pitch=0;
   bots.concat(mates).forEach(b=>scene.remove(b.g));bots=[];mates=[];
@@ -2105,7 +2131,7 @@ function showMsg(t,ms){const m=$('msg');m.innerHTML=t;m.style.opacity=1;clearTim
 let nextRoundT=0,quitArm=false;
 // bỏ trận đang chơi: hủy round kế tiếp, dọn màn hình; trận này không tính thưởng / rank / thống kê
 function quitMatch(){
-  clearTimeout(nextRoundT);started=false;running=false;firing=false;shopOpen=false;dth=null;sbAuto=0;
+  clearTimeout(nextRoundT);clearTimeout(rmvpT);$('rmvp').style.opacity=0;started=false;running=false;firing=false;shopOpen=false;dth=null;sbAuto=0;
   for(const k in keys)keys[k]=false;
   $('death').style.display='none';$('flash').style.opacity=0;$('dmg').style.opacity=0;$('msg').style.opacity=0;$('sbd').style.display='none';
   setZoom(0);renderShop();
@@ -3252,7 +3278,7 @@ function update(dt){
   const defNear=side==='CT'&&B.planted&&baseD&&Math.hypot(P.x-B.x,P.z-B.z)<2&&Math.abs(P.gy-(B.y||0))<1.2,defuse=defNear&&!defOther('me');
   if(defuse){B.defuser='me';B.dfAt=performance.now()}
   const busy=plant||defuse;
-  if(busy){B.prog+=dt;if(plant&&B.prog>=3.2)plantBomb(P.x,P.z,true);if(defuse&&B.prog>=(P.kit?5:10)){sfx(900,.4,'sine',.08);sess.df++;if(B.t<.5)sess.hero=1;P.money=Math.min(16000,P.money+300);endRound('CT','You defused the bomb! CT wins',3500)}}else B.prog=0;
+  if(busy){B.prog+=dt;if(plant&&B.prog>=3.2)plantBomb(P.x,P.z,true);if(defuse&&B.prog>=(P.kit?5:10)){sfx(900,.4,'sine',.08);sess.df++;if(B.t<.5)sess.hero=1;P.money=Math.min(16000,P.money+300);B.dby=ROS.me[0];endRound('CT','You defused the bomb! CT wins',3500)}}else B.prog=0;
   {
     const bs=P.kf?250:P.nm?245:(wp().v||240),sp=bs*.0272*(hold('crouch')?.34:hold('walk')?.52:1)*(P.zoom?.55:1);
     const go=l>0&&!busy&&frz<=0,wx=go?dx/l*sp:0,wz=go?dz/l*sp:0,air=P.y>.05;
@@ -3529,8 +3555,7 @@ function rankDelta(end,R){
 function achTrack(t,end){
   if(t.bs==null){let c=0,b=0;for(let i=(SV.mh||[]).length-1;i>=0;i--){c=SV.mh[i].w?c+1:0;b=Math.max(b,c)}t.ws=c;t.bs=b}
   t.ws=end>0?t.ws+1:0;t.bs=Math.max(t.bs,t.ws);
-  const me=ROS.me[0],pt=r=>(r.k*2+r.a)*10000+(r.dmg||0); // MVP: điểm cao nhất cả trận (kill x2 + assist, hoà thì xét sát thương)
-  if(ROS.me.concat(ROS.en).every(r=>pt(r)<=pt(me)))t.mvp=(t.mvp||0)+1;
+  const me=ROS.me[0];if(matchMvp().r===me)t.mvp=(t.mvp||0)+1;
   t.ace=(t.ace||0)+(sess.ace||0);if(sess.goat)t.goat=1;if(sess.hero)t.hero=1;
 }
 function commitMatch(end){
