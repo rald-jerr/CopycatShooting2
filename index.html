@@ -37,6 +37,8 @@ button{margin-top:10px;padding:12px 34px;font-size:18px;font-weight:700;border:0
 #set h3{margin:12px 0 6px;font-size:13px;letter-spacing:1px;opacity:.8}
 .row{display:grid;grid-template-columns:1fr 112px 34px 112px;gap:6px;align-items:center;margin:6px 0;font-size:14px}
 .row i{font-style:normal;font-size:11px;opacity:.65;text-align:center}
+#binds .row{grid-template-columns:minmax(0,1fr) minmax(0,112px) 30px 24px minmax(0,112px) 30px}
+#binds .row .sec{margin:0}
 .kb{margin:0;padding:8px 4px;font-size:13px;background:#232a38;color:var(--fg);border:1px solid #fff3;width:100%}
 .kb.on{outline:2px solid var(--accent);background:#3a3320}
 .kb.none{opacity:.5}
@@ -3887,7 +3889,7 @@ const uk=()=>kn(bind.use[0]||bind.use[1]),pk=()=>kn(bind.plant[0]||bind.plant[1]
 function renderBinds(){
   $('binds').innerHTML=ACTS.map(a=>'<div class="row"><span>'+a[1]+'</span>'+[0,1].map(i=>{
     const on=cap&&cap.a===a[0]&&cap.i===i;
-    return '<button class="kb'+(on?' on':'')+(bind[a[0]][i]?'':' none')+'" data-a="'+a[0]+'" data-i="'+i+'">'+(on?'Press a key…':kn(bind[a[0]][i]))+'</button>'+(bind[a[0]][i]?'<button class="sec" data-clr="'+a[0]+':'+i+'" title="Unbind" aria-label="Unbind" style="padding:2px 7px">✕</button>':'');
+    return '<button class="kb'+(on?' on':'')+(bind[a[0]][i]?'':' none')+'" data-a="'+a[0]+'" data-i="'+i+'">'+(on?'Press a key…':kn(bind[a[0]][i]))+'</button>'+(bind[a[0]][i]?'<button class="sec" data-clr="'+a[0]+':'+i+'" title="Unbind" aria-label="Unbind" style="padding:2px 7px">✕</button>':'<span></span>');
   }).join('<i>OR</i>')+'</div>').join('');
   $('binds').querySelectorAll('[data-clr]').forEach(b=>b.onclick=e=>{e.stopPropagation();const[a,i]=b.dataset.clr.split(':');bind[a][+i]=null;cap=null;saveCfg();renderBinds()});
 }
