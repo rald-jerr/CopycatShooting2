@@ -728,7 +728,7 @@ function horusDecor(){
   friezeTex.wrapS=THREE.RepeatWrapping;
   const reliefs=[mkCanvas(128,128,(g)=>eye(g,64,64,118)),mkCanvas(128,128,(g)=>ankh(g,64,64,120)),mkCanvas(128,128,(g)=>sun(g,64,64,120))];
   const tall=aabbs.filter(a=>a.y0<.5&&a.h>=4&&!a.st);
-  const gold=lam(0xe3bd55),ivory=lam(0xf6efd2),base=lam(0xcdbd90),flame=new THREE.MeshBasicMaterial({color:0xffa52e}),dgold=lam(0xb98f3a);
+  const gold=lam(0xd9a640),ivory=lam(0xf0d9a4),base=lam(0xab7c46),flame=new THREE.MeshBasicMaterial({color:0xffa52e}),dgold=lam(0xb98f3a);
   let nPyr=0,nRel=0;
   const nearSign=(x,z,r)=>SIGNPOS.some(q=>Math.hypot(q.x-x,q.z-z)<r);
   for(const a of tall){
@@ -774,29 +774,52 @@ function horusDecor(){
   OPEN.forEach((r,k)=>{
     if(!['mid','ct','ts','apt'].includes(r[4]))return;
     const w=r[2]-r[0],d=r[3]-r[1];if(w<6||d<6)return;
-    const tx=chk('#a39a7c','#968c6f');tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(w/4,d/4);
+    const tx=chk('#c7a264','#bb955a');tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(w/4,d/4);
     const m=ob(new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:tx})));
     m.rotation.x=-Math.PI/2;m.position.set((r[0]+r[2])/2,.014+k*.0007+.004,(r[1]+r[3])/2);
   });
-  for(let z=-16;z<=14;z+=4){const m=ob(new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshLambertMaterial({color:0xa59c7a})));m.rotation.set(-Math.PI/2,0,Math.PI/4);m.position.set(0,.028,z)}
+  for(let z=-16;z<=14;z+=4){const m=ob(new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshLambertMaterial({color:0xa97e48})));m.rotation.set(-Math.PI/2,0,Math.PI/4);m.position.set(0,.028,z)}
   const ring=(r0,r1,col,y)=>{const m=ob(new THREE.Mesh(new THREE.RingGeometry(r0,r1,48),new THREE.MeshLambertMaterial({color:col})));m.rotation.x=-Math.PI/2;m.position.set(0,y,20)};
-  const FG=shadeC(0xe3bd55,.34);ring(0,4.4,0xa79e7c,.03);ring(3.9,4.4,FG,.032);ring(2.2,2.5,FG,.032);ring(0,1,FG,.032);
+  const FG=shadeC(0xe3bd55,.34);ring(0,4.4,0xc09a5e,.03);ring(3.9,4.4,FG,.032);ring(2.2,2.5,FG,.032);ring(0,1,FG,.032);
   for(let k=0;k<4;k++){const m=ob(new THREE.Mesh(new THREE.PlaneGeometry(.3,9.4),new THREE.MeshLambertMaterial({color:FG})));m.rotation.set(-Math.PI/2,0,k*Math.PI/4);m.position.set(0,.033,20)}
   [[38.25,9,.3,42],[43.75,9,.3,42]].forEach(a=>{const m=ob(new THREE.Mesh(new THREE.PlaneGeometry(a[2],a[3]),new THREE.MeshLambertMaterial({color:FG})));m.rotation.x=-Math.PI/2;m.position.set(a[0],.03,a[1])});
 }
-MAPS.horus={id:'horus',name:'HORUS',tag:'Balanced',ground:0xf3ead0,fdim:.66,
- desc:'The original multi-level map: stairs, upper floors, windows, tunnels. Sites are moderately apart and T spawns far from both.',
+function desertDecor(){
+  const lam=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+  const sand=lam(0xd2a862),dune=lam(0xc99a52),clay=lam(0xb0602e,0x1c0a02),trunk=lam(0x8a5a2a,0x140a02),leaf=lam(0x5c8a2c,0x0e1a04),cact=lam(0x4f8440,0x0c1a08);
+  const hf=MAPD.half||46;let i=0,palms=0,cacti=0;
+  wallSpots(2.6,(x,z,nx,nz,a)=>{
+    i++;
+    const d=deco(new THREE.SphereGeometry(1,9,6),sand,x,0,z);d.scale.set(nx?.5+(i%3)*.18:1.4,.14+(i%4)*.06,nz?.5+(i%3)*.18:1.4); // cát dồn chân tường
+    if(i%9===4&&!nearBoard(x,z)){ // chum gốm
+      const jx=x+nx*.05,jz=z+nz*.05,b=deco(new THREE.SphereGeometry(.24,10,8),clay,jx,.3,jz);b.scale.y=1.25;
+      deco(new THREE.CylinderGeometry(.13,.1,.18,8),clay,jx,.66,jz)}
+    if(i%13===6&&!nearBoard(x,z)){ // tấm vải che nắng
+      const cl=deco(new THREE.BoxGeometry(nx?1.1:2.4,.06,nz?1.1:2.4),lam(i%2?0xb8432c:0x2f7f86,0x140604),x+nx*.55,3.55,z+nz*.55);
+      cl.rotation.z=-nx*.22;cl.rotation.x=nz*.22}
+    const tx=x-nx*1.7,tz=z-nz*1.7;
+    if(i%11===2&&palms<34){palms++; // cọ mọc sau tường
+      for(let k=0;k<5;k++)deco(new THREE.CylinderGeometry(.17,.21,.75,7),trunk,tx+k*k*.025,a.h+.35+k*.7,tz);
+      for(let k=0;k<7;k++){const t=k*.898,l=deco(new THREE.ConeGeometry(.3,2.3,4),leaf,tx+.4+Math.cos(t)*.95,a.h+3.65,tz+Math.sin(t)*.95);l.rotation.set(0,-t,-Math.PI/2-.35);l.scale.z=.3}}
+    else if(i%11===7&&cacti<30){cacti++; // xương rồng
+      deco(new THREE.CylinderGeometry(.26,.3,2.1,8),cact,tx,a.h+1.05,tz);
+      for(const sd of [-1,1]){const y=a.h+(sd>0?1.15:.8);deco(new THREE.CylinderGeometry(.13,.13,.55,7),cact,tx+sd*.45,y,tz).rotation.z=Math.PI/2;deco(new THREE.CylinderGeometry(.13,.13,.75,7),cact,tx+sd*.7,y+.34,tz)}}
+  });
+  for(let k=0;k<26;k++){const t=k/26*6.283,r=hf+14+(k*37%13),d=deco(new THREE.SphereGeometry(1,14,8),dune,Math.cos(t)*r,0,Math.sin(t)*r);d.scale.set(11+k%5*2,6+k*7%9,11+k%3*3)} // đụn cát quanh map
+}
+MAPS.horus={id:'horus',name:'HORUS',tag:'Desert',ground:0xefcb86,fdim:.54,sky:[0xf2d6a0,48,175],
+ desc:'A sun-baked desert ruin: sandstone walls, dunes, palms and cacti, with stairs, upper floors, windows and tunnels.',
  zn:{
-  ts:[0xfff0c0,0xf4e2a8,0xf3e8c4],
-  apt:[0xfff1c8,0xf5e5b4,0xf2e9c6],
-  mid:[0xfff3cc,0xf6e8b8,0xf5ecca],
-  mkt:[0xfff1d0,0xf5e6c0,0xf4ead0],
-  sb:[0xfff2c8,0xf5e7b6,0xf4ebcc],
-  ct:[0xfbf1d2,0xf1e6c2,0xf2ecd4],
-  tkt:[0xffeec0,0xf5e0a8,0xf3e6c0],
-  sa:[0xffeeb4,0xf6dc9c,0xf6e8b4],
-  ramp:[0xffeeb8,0xf6dea2,0xf6e9b8],
-  pal:[0xffedbc,0xf5dda6,0xf5e8be]
+  ts:[0xe2b36a,0xd4a25a,0xf0cd8a],
+  apt:[0xd9a566,0xcb9456,0xecc684],
+  mid:[0xe6bb74,0xd8aa62,0xf2d292],
+  mkt:[0xd39a62,0xc48a52,0xeac080],
+  sb:[0xdcab68,0xce9b58,0xedc886],
+  ct:[0xe8c382,0xdab270,0xf3d79a],
+  tkt:[0xd8a05a,0xc9904c,0xebc37e],
+  sa:[0xe0aa5c,0xd2994e,0xf0c87c],
+  ramp:[0xd6a362,0xc89254,0xeac381],
+  pal:[0xcf9458,0xc0844a,0xe7ba78]
 },
  open:[
  [14,28,44,44,'ts'],
@@ -823,10 +846,10 @@ MAPS.horus={id:'horus',name:'HORUS',tag:'Balanced',ground:0xf3ead0,fdim:.66,
   sites:[{n:'A',x:22,z:-25,r:3.5,pc:[0xf6d98f,0xd65a3c]},{n:'B',x:-14,z:-3,r:3.5,pc:[0xc4ecd2,0x2f8f68]}],
  spawn:{T:{x:32,z:40},CT:{x:-8,z:-40}},pp:{T:[32,37],CT:[-7,-34]},zones:{T:[14,28,44,44],CT:[-22,-44,8,-24]},
  svgx:'<path d="M0 -18V14" stroke="#e0b84e" stroke-width="3" opacity=".6"/>',
- decor:horusDecor,
+ decor:()=>{horusDecor();desertDecor();walls.forEach(m=>{if(m.material&&m.material.emissive)m.material.emissive.copy(m.material.color).multiplyScalar(.06)})},
  calls:[['T Spawn',32,37,'t'],['CT Spawn',-7,-34,'c'],['A',22,-25,'s'],['B',-14,-3,'s'],['A Ramp',30,6],['Palace',41,-5],['A Tunnel',14,-16],['CT Mid',0,-20],['Mid',0,1],['B Door',-15,9.5],['Market',-21,.5],['Apartments',-25,41]],
  build(th){
-const HC=[0xe9d9a0,0xd9c47c,0xf2e8c0,0xcdb36d,0xe4cf8f];
+const HC=[0xa8743c,0xc28e4e,0x8a5a2e,0xb9844a,0x9c6a38];
 floorPatch(0,-2,3,32,shadeC(0xe3bd55,.34),.026);
 lintel(36,22,38,26,2.7,0xd9c07a);windowAt(36,2,38,6,0xcfba82,0xd9c07a);windowAt(36,14,38,18,0xcfba82,0xd9c07a);
 [[-8,-7],[-3,-1],[1,3],[7,8]].forEach(a=>boxR(a[0],28,a[1],30,5,0xf1e6c3));
@@ -901,88 +924,65 @@ MAPS.dock={id:'dock',name:'BLIZZARD',tag:'Winter',col:[0x6f879e,0xdbe8f2],gnd:0x
    [-36,5,3,3,1],[-38,-12,3,3,2],[-26,-9,3,3,3],[-24,-26,4,4,0],[-23,-18,3,3,1]],th);
  }};
 
-// ======== WRECKAGE — map lớn (140×140): 2 site cách xa nhau, nhiều đường ngoằn ngoèo ========
-// Bố cục: T spawn phía nam, CT spawn phía bắc. Atrium trung tâm có lõi chắn tầm nhìn T–CT.
-// Site A (tây) và B (đông) nằm sát phía CT (ngay cạnh North Passage, A/B Heaven ở phía nam site) → đường đi của CT tới site ngắn hơn T ~70–80%,
-// T không thể chiếm site rồi thủ chết post-plant. CT còn có "North Passage" chạy ngang phía bắc để xoay A↔B, cùng hai lane NW/NE nối thẳng từ Atrium lên North Passage.
-MAPS.atr={id:'atr',name:'WRECKAGE',tag:'Vintage',half:70,col:[0x8a5f43,0xcdb283],gnd:0xb59a74,sky:[0xd8bf98,45,180],decor:()=>retroDecor(),
- desc:'A very large map with a central Atrium, a sight-blocking core and glass walls. Each site has 3 winding approaches: T’s long outer route, through the Atrium, and a corridor from CT side. Both sites are next to the CT-side North Passage (A/B Heaven look down from the south), so CT arrive much faster than T. The sites are far apart: CT rotate through North Passage, while T can fake and go back through the Atrium.',
- zt:{ts:.1,sh:.25,at:.5,nh:.3,ct:.9,tw:.3,wl:.4,wh:.55,wn:.75,np:.7,gl:.45,te:.3,el:.4,eh:.55,en:.75,sa:.6,sb:.6},
+// ======== WRECKAGE — map 92×92, bố cục lệch hai bên ========
+// T phía nam (lệch đông), CT phía bắc. Site A (tây) sâu và xa T: đường vòng West Run dài, hầm NW Lane, cửa kính từ Atrium.
+// Site B (đông) gần T hơn: East Run ngoài trời, lối Atrium, North Pass từ CT. CT tới cả hai site trước T.
+MAPS.atr={id:'atr',name:'WRECKAGE',tag:'Vintage',half:46,col:[0x8a5f43,0xcdb283],gnd:0xb59a74,sky:[0xd8bf98,40,150],decor:()=>retroDecor(),
+ desc:'A compact, lopsided ruin: an off-centre Atrium, a long winding road to A through West Run and NW Lane, and a shorter, more open push to B along East Run.',
+ zt:{ts:.1,sh:.25,at:.5,nh:.3,ct:.9,tw:.3,wl:.4,wn:.75,np:.7,gl:.45,te:.3,el:.4,sa:.6,sb:.6,nw:.55,lw:.2},
  open:[
-  [-18,56,18,68,'ts'],
-  [-6,22,6,56,'sh'],
-  [-24,-24,24,24,'at'],
-  [-4,-56,8,-22,'nh'],
-  [-22,-68,14,-56,'ct'],
-  [-68,-24,-46,4,'sa'],
-  [-68,-40,-46,-24,'sa'],
-  [44,-30,68,-2,'sb'],
-  [50,-40,68,-24,'sb'],
-  [-50,58,-14,66,'tw'],
-  [-50,40,-42,66,'tw'],
-  [-50,40,-30,48,'tw'],
-  [-38,24,-30,48,'tw'],
-  [-56,24,-30,32,'tw'],
-  [-56,-2,-48,32,'tw'],
-  [-38,10,-30,32,'wl'],
-  [-38,10,-18,18,'wl'],
-  [-40,-4,-18,4,'wh'],
-  [-40,-12,-32,4,'wh'],
-  [-52,-12,-32,-4,'wh'],
-  [-48,-66,-14,-58,'wn'],
-  [-48,-66,-40,-40,'wn'],
-  [-62,-48,64,-40,'np'],
-  [-62,-48,-54,-18,'wn'],
-  [-38,-20,-18,-12,'gl'],
-  [-38,-48,-30,-12,'gl'],
-  [14,58,46,66,'te'],
-  [38,42,46,66,'te'],
-  [38,42,62,50,'te'],
-  [54,22,62,50,'te'],
-  [40,22,62,30,'te'],
-  [40,4,48,30,'te'],
-  [40,4,58,12,'te'],
-  [50,-6,58,12,'te'],
-  [28,18,48,26,'el'],
-  [28,4,36,26,'el'],
-  [18,4,36,12,'el'],
-  [18,-12,40,-4,'eh'],
-  [32,-22,40,-4,'eh'],
-  [32,-22,52,-14,'eh'],
-  [14,-66,44,-58,'en'],
-  [36,-66,44,-40,'en'],
-  [56,-48,64,-24,'en'],
-  [18,-24,34,-16,'gl'],
-  [26,-48,34,-16,'gl']],
- sites:[{n:'A',x:-58,z:-35,r:5},{n:'B',x:56,z:-37,r:5}],
- spawn:{T:{x:0,z:64},CT:{x:-4,z:-64}},pp:{T:[0,61],CT:[-4,-61]},zones:{T:[-18,56,18,68],CT:[-22,-68,14,-56]},
- calls:[['T Spawn',0,64,'t'],['CT Spawn',-4,-64,'c'],['A',-58,-35,'s'],['B',56,-37,'s'],['Atrium',0,0],
-  ['South Hall',0,40],['North Hall',2,-40],['West Hall',-36,0],['East Hall',36,-8],
-  ['West Alley',-32,62],['East Alley',30,62],['West Run',-46,52],['East Run',50,46],
-  ['Lower West',-34,20],['Lower East',32,15],['A Ramp',-52,14],['B Ramp',52,14],
-  ['North Pass',0,-44],['NW Lane',-34,-30],['NE Lane',30,-34],['CT West',-32,-62],['CT East',28,-62],
-  ['A Gate',-56,-44],['B Gate',58,-44],['A Heaven',-64,-21],['B Heaven',64,-27]],
+  [-4,34,22,44,'ts'],
+  [2,14,10,34,'sh'],
+  [-12,-8,14,16,'at'],
+  [-2,-36,6,-8,'nh'],
+  [-8,-44,10,-34,'ct'],
+  [-44,-30,-28,-12,'sa'],
+  [24,-26,44,-6,'sb'],
+  [-42,36,-4,42,'tw'],
+  [-42,18,-34,36,'tw'],
+  [-40,4,-26,10,'wl'],
+  [-40,10,-34,18,'wl'],
+  [-40,-12,-34,4,'wl'],
+  [-34,20,2,26,'lw'],
+  [-26,4,-20,20,'lw'],
+  [-40,-44,-8,-38,'np'],
+  [-40,-38,-34,-30,'wn'],
+  [-30,-6,-12,0,'gl'],
+  [-32,-12,-26,0,'gl'],
+  [-18,-30,-12,-6,'nw'],
+  [-28,-28,-18,-22,'nw'],
+  [22,36,38,42,'te'],
+  [32,22,38,36,'te'],
+  [38,22,44,28,'te'],
+  [38,-6,44,22,'te'],
+  [10,24,32,28,'el'],
+  [14,4,26,10,'el'],
+  [20,-10,26,4,'el'],
+  [10,-40,32,-34,'np'],
+  [26,-34,32,-26,'np']],
+ sites:[{n:'A',x:-36,z:-21,r:5},{n:'B',x:34,z:-16,r:5}],
+ spawn:{T:{x:8,z:40},CT:{x:0,z:-40}},pp:{T:[8,37],CT:[0,-37]},zones:{T:[-4,34,22,44],CT:[-8,-44,10,-34]},
+ calls:[['T Spawn',8,40,'t'],['CT Spawn',0,-40,'c'],['A',-36,-21,'s'],['B',34,-16,'s'],['Atrium',-7,4],
+  ['South Hall',6,20],['North Hall',2,-24],['West Alley',-20,39],['West Run',-38,27],['Elbow',-33,7],['A Ramp',-37,-6],
+  ['Lower West',-14,23],['Gallery',-22,-3],['NW Lane',-15,-18],['CT West',-24,-41],['East Alley',30,39],['East Run',41,8],
+  ['Cross',22,26],['East Hall',22,0],['CT East',20,-37],['A Heaven',-42,-18],['B Heaven',42,-23]],
  build(th){
   const dk=th.dk,glass=tintC(th.a,.4),pl=th.crate[4],st=[tintC(th.b,.5),tintC(th.b,.3)];
-  // lõi Atrium + 4 cột
-  boxR(-9,-6,6,8,5,dk);
-  [[-16,-14],[17,-17],[-14,17],[16,13]].forEach(p=>boxR(p[0]-1,p[1]-1,p[0]+1,p[1]+1,5,dk));
-  // vách kính hai bên lõi (cửa sổ nhìn xuyên, chừa lối giữa z -4..4)
-  boxR(-14,-14,-12,-10,5,dk);windowAt(-14,-10,-12,-6,glass,dk);boxR(-14,-6,-12,-4,5,dk);
-  boxR(-14,4,-12,6,5,dk);windowAt(-14,6,-12,10,glass,dk);boxR(-14,10,-12,14,5,dk);
-  boxR(12,-14,14,-11,5,dk);windowAt(12,-11,14,-6,glass,dk);boxR(12,-6,14,-4,5,dk);
-  boxR(12,6,14,8,5,dk);windowAt(12,8,14,12,glass,dk);boxR(12,12,14,16,5,dk);
-  // mái vòm các cửa Atrium
-  lintel(-26,-4,-22,4,2.9,dk);lintel(22,-12,26,-4,2.9,dk);lintel(-26,10,-22,18,2.9,dk);lintel(22,4,26,12,2.9,dk);
-  lintel(-26,-20,-22,-12,2.9,dk);lintel(22,-24,26,-16,2.9,dk);lintel(-6,22,6,26,2.9,dk);lintel(-4,-26,8,-22,2.9,dk);
-  // bục tầng 2 trong Atrium (NW và SE) có cầu thang
-  boxR(-20,-24,-9,-18,1.5,pl,{st:true});stairs(-15,-11,'-z',4,3,st);
-  boxR(11,18,22,24,1.5,pl,{st:true});stairs(15,13,'+z',4,3,st);
-  // site A: bục "A Heaven" ở góc tây-bắc
-  boxR(-68,-23,-61,-19,1.5,pl,{st:true});stairs(-58,-21,'-x',4,3,st);
-  // site B: bục "B Heaven" ở góc đông-bắc
-  boxR(61,-30,68,-24,1.5,pl,{st:true});stairs(58,-27,'+x',4,3,st);
-  crates([[-65,-29,3,3,4],[-50,-37,3,3,5],[65,-37,3,3,4],[50,-30,3,3,5],[-12,58,3,3,0],[8,62,3,3,1],[-10,38,3,3,2],[10,36,3,3,3],[-16,-61,3,3,4],[10,-58,3,3,5],[-40,59.5,3,3,0],[-43.5,52,3,3,1],[-40,36,3,3,2],[-44,34,3,3,3],[-54.5,20,3,3,4],[-49.5,12,3,3,5],[-36,20,3,3,0],[-30,2.5,3,3,1],[-40,-10.5,2.5,2.5,2],[-41.5,-52,3,3,3],[-30,-34,3,3,5],[-20,-46.5,3,3,0],[2,-44,3,3,1],[18,-44,3,3,2],[40,64.5,3,3,3],[39.5,52,3,3,4],[50,48.5,3,3,5],[55.5,36,3,3,0],[50,28.5,3,3,1],[41.5,16,3,3,2],[50,10.5,3,3,3],[29.5,16,3,3,4],[30,-5.5,3,3,5],[40,-20.5,3,3,0],[50,-41.5,3,3,1],[27.5,-34,3,3,2],[62.5,-36,3,3,3],[37.5,-52,3,3,4],[-16,6,3,3,5],[18,-9,3,3,0],[3,14,3,3,1],[-3,-15,3,3,2],[-64,0,4,4,3],[-50,-20,4,4,4],[-66,-12,3,3,5],[-52,-2,3,3,0],[64,-4,4,4,1],[50,-6,3,3,2],[66,-18,3,3,3],[51,-26,4,4,4],[62,-9,3,3,5]],th);
+  // lõi Atrium lệch đông (chặn đường nhìn thẳng T → CT) + 3 cột không đều
+  boxR(-1,-2,9,6,5,dk);
+  [[-7,-3],[-6,11],[10,12]].forEach(p=>boxR(p[0]-1,p[1]-1,p[0]+1,p[1]+1,5,dk));
+  // vách kính chỉ ở phía tây
+  boxR(-14,-6,-12,-5,5,dk);windowAt(-14,-5,-12,-1,glass,dk);boxR(-14,-1,-12,0,5,dk);
+  lintel(2,14,10,16,2.9,dk);lintel(-2,-12,6,-8,2.9,dk);lintel(14,4,18,10,2.9,dk);lintel(-18,-14,-12,-10,2.9,dk);lintel(32,28,38,30,2.9,dk);
+  // bục trong Atrium (chỉ góc đông nam)
+  boxR(10,0,14,6,1.5,pl,{st:true});stairs(9,12,'-z',4,3,st);
+  // A Heaven (tường tây) · B Heaven (góc đông bắc)
+  boxR(-44,-20,-40,-15,1.5,pl,{st:true});stairs(-12,-42,'-z',4,3,st);
+  boxR(39,-26,44,-21,1.5,pl,{st:true});stairs(-18,41.5,'-z',5,3,st);
+  crates([[-41.5,-27,3,3,4],[-31,-16,3,3,5],[29,-23,3,3,4],[39,-11,3,3,5],[28,-9,2.5,2.5,0],
+   [-2,42,3,3,1],[13,37,3,3,2],[-22,37.5,3,3,3],[-40,31,3,3,4],[-35.5,22,2.5,2.5,5],[-28,8.5,3,3,0],[-38.5,-3,2.5,2.5,1],
+   [-10,24.5,3,3,2],[-24.5,13,2.5,2.5,3],[-6.5,-39,3,3,0],[8,-42.5,3,3,1],[-20,-39.5,3,3,2],
+   [42.5,14,3,3,3],[39.5,2,2.5,2.5,4],[35,38,3,3,5],[0,36,2.5,2.5,0],[18,-38.5,3,3,1],[24.5,8.5,2.5,2.5,2],[0,-20,2.5,2.5,3],[-10,14,3,3,1]],th);
  }};
 
 // ======== 4 map mới: INDUSTRY · JUNGLE · MOLD · STILLWATER (T phía nam, CT phía bắc; CT tới site nhanh hơn T) ========
@@ -1200,6 +1200,7 @@ function loadMap(id){
   SITES.forEach((s,i)=>{const pc=th?th.site:D.sites[i].pc;floorPatch(s.x,s.z,12,12,pc[0],.03);floorPatch(s.x,s.z,2,12,pc[1],.032);floorPatch(s.x,s.z,12,2,pc[1],.032)});
   D.build(th);
   addExtras();
+  addCorners();
   rebuildSiteMarkers();
   buildNavMesh();
   placeSiteSigns();
@@ -1213,7 +1214,7 @@ function addExtras(){
   const solid=(x,z)=>aabbs.some(a=>a.y0<.1&&a.h>=1&&x>a.x0&&x<a.x1&&z>a.z0&&z<a.z1);
   const reach=()=>{buildNavMesh();const S=MAPD.spawn,a=nearNode(S.T.x,S.T.z,0),seen=new Set([a]),q=[a];
     for(let k=0;k<q.length;k++)for(const m of q[k].nb)if(!seen.has(m)){seen.add(m);q.push(m)}
-    return{n:seen.size,ok:[S.CT].concat(SITES).every(t=>seen.has(nearNode(t.x,t.z,0)))}};
+    return{lost:NAVL.filter(n=>n.y<.1&&!seen.has(n)).length,n:seen.size,ok:[S.CT].concat(SITES).every(t=>seen.has(nearNode(t.x,t.z,0)))}};
   let base=reach();
   const kinds=['door','tunnel','window','ladder','door','tunnel','window','ladder','ladder'],wood=0x6b4423,stone=0x8d877b;
   for(const kind of kinds){
@@ -1238,9 +1239,43 @@ function addExtras(){
         for(const b of [-.4,.4])add(-l+2.08,b,1.6,.07,3.2,.07);
         for(let y=.3;y<3.1;y+=.35)add(-l+2.08,0,y,.06,.06,.8)}
       const now=reach();
-      if(now.ok>=base.ok&&now.n>=base.n-60){base=now;used.push([x,z]);if(lad)LADDERS.push(lad);done=true}
+      if(now.ok>=base.ok&&now.lost<=base.lost&&now.n>=base.n-60){base=now;used.push([x,z]);if(lad)LADDERS.push(lad);done=true}
       else{while(walls.length>n){scene.remove(walls.pop());aabbs.pop()}while(mapObjs.length>nm)scene.remove(mapObjs.pop())}
     }
+  }
+}
+// ---- Góc cạnh: trụ lồi, tường chữ L, tường chữ T sát tường để có chỗ nấp và peek; gỡ nếu làm đứt đường của bot ----
+function addCorners(){
+  if(CURMAP==='range')return;
+  const open=(x,z)=>OPEN.some(r=>x>=r[0]&&x<=r[2]&&z>=r[1]&&z<=r[3]);
+  const hit=(c,skip)=>aabbs.some(a=>a!==skip&&a.y0<3&&a.x1>c[0]&&a.x0<c[2]&&a.z1>c[1]&&a.z0<c[3]);
+  const reach=()=>{buildNavMesh();const S=MAPD.spawn,a=nearNode(S.T.x,S.T.z,0),seen=new Set([a]),q=[a];
+    for(let k=0;k<q.length;k++)for(const m of q[k].nb)if(!seen.has(m)){seen.add(m);q.push(m)}
+    return{lost:NAVL.filter(n=>n.y<.1&&!seen.has(n)).length,n:seen.size,ok:[S.CT].concat(SITES).every(t=>seen.has(nearNode(t.x,t.z,0)))}};
+  const spots=[];
+  aabbs.forEach((a,idx)=>{
+    if(a.st||a.y0>.5||a.h<4)return;
+    for(const [nx,nz,f,s0,s1] of [[1,0,a.x1,a.z0,a.z1],[-1,0,a.x0,a.z0,a.z1],[0,1,a.z1,a.x0,a.x1],[0,-1,a.z0,a.x0,a.x1]])
+      for(let t=s0+2;t<=s1-2;t+=2){const x=nx?f:t,z=nz?f:t;if(open(x+nx*.5,z+nz*.5))spots.push({a,idx,x,z,nx,nz,k:Math.abs(Math.sin(x*12.9898+z*78.233+nx*3.1+nz*5.7)*43758.5453)%1})}
+  });
+  spots.sort((p,q)=>p.k-q.k);
+  const keep=[MAPD.spawn.T,MAPD.spawn.CT],used=[],max=Math.round((MAPD.half||46)*(MAPD.half>60?.6:.5));
+  let base=reach();
+  for(const s of spots){
+    if(used.length>=max)break;
+    const {x,z,nx,nz}=s;
+    if(keep.some(k=>Math.hypot(x-k.x,z-k.z)<9)||SITES.some(k=>Math.hypot(x-k.x,z-k.z)<6)||used.some(k=>Math.hypot(x-k[0],z-k[1])<8)||LADDERS.some(l=>Math.hypot(x-l.x,z-l.z)<4))continue;
+    let room=0;while(room<9&&open(x+nx*(room+.5),z+nz*(room+.5))&&!hit([x+nx*(room+.5)-.1,z+nz*(room+.5)-.1,x+nx*(room+.5)+.1,z+nz*(room+.5)+.1]))room+=.5;
+    if(room<5.5)continue;
+    // u: dọc theo tường, v: nhô ra khỏi tường
+    const R=(u0,v0,u1,v1)=>{const px=u=>nx?x+nx*u[1]:x+u[0],pz=u=>nx?z+u[0]:z+nz*u[1],p=[u0,v0],q=[u1,v1];return[Math.min(px(p),px(q)),Math.min(pz(p),pz(q)),Math.max(px(p),px(q)),Math.max(pz(p),pz(q))]};
+    const type=used.length%3,parts=type===0?[R(-.7,0,.7,1.8)]:type===1?[R(-.5,0,.5,2.2),R(.5,1.4,2.3,2.2)]:[R(-.4,0,.4,1.4),R(-1.4,1.4,1.4,2.1)];
+    if(parts.some(c=>hit([c[0]-.8,c[1]-.8,c[2]+.8,c[3]+.8],s.a)))continue;
+    const n=walls.length,col=shadeC(walls[s.idx].material.color.getHex(),.16);
+    parts.forEach(c=>boxR(c[0],c[1],c[2],c[3],3.4,col));
+    const now=reach();
+    if(now.ok&&now.lost<=base.lost&&now.n>=base.n-12){base=now;used.push([x,z])}
+    else while(walls.length>n){scene.remove(walls.pop());aabbs.pop()}
   }
 }
 function collide(p,r,fy,pl){
@@ -1317,6 +1352,7 @@ function buildNavMesh(){
     if(i<0||j<0||i>=NN||j>=NN)continue;
     for(const m of NAV[i*NN+j])if(walkOK(n.x,n.z,n.y,m.x,m.z,m.y)&&walkOK(m.x,m.z,m.y,n.x,n.z,n.y)){n.nb.push(m);m.nb.push(n)}
   }
+  if(MAPD){const a=nearNode(MAPD.spawn.T.x,MAPD.spawn.T.z,0);if(a){a.r=true;const q=[a];for(let k=0;k<q.length;k++)for(const m of q[k].nb)if(!m.r){m.r=true;q.push(m)}}}
 }
 function nearNode(x,z,y){
   let best=null,bd=1e9;
@@ -1669,6 +1705,27 @@ const V3=THREE.Vector3;
 const gun=new THREE.Group();
 gun.position.set(.22,-.2,-.5);cam.add(gun);
 const knifeM=new THREE.Group();
+// ---- Cánh tay cơ bắp: cẳng tay trần nổi bắp + gân, khuỷu, bắp tay trong tay áo xắn. Trục dài = +z, dài 1 (vmArms co theo cỡ thật) ----
+const ARMG={};
+function armGeo(k,pts){
+  if(ARMG[k])return ARMG[k];
+  const g=new THREE.LatheGeometry([[pts[0][0],0],...pts,[pts[pts.length-1][0],0]].map(([z,r])=>new THREE.Vector2(r,z)),18);g.rotateX(Math.PI/2);g.scale(1.1,1,1);return ARMG[k]=g;
+}
+function buildArm(a,skinMat,sleeveMat){
+  const darkMat=new THREE.MeshLambertMaterial({color:skinMat.color.clone().multiplyScalar(.9)});
+  const fore=new THREE.Group(),upper=new THREE.Group();a.add(fore,upper);
+  const add=(p,geo,mat,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(sx)m.scale.set(sx,sy,sz);p.add(m);return m};
+  add(fore,armGeo('f',[[0,.027],[.08,.028],[.2,.033],[.38,.047],[.55,.060],[.7,.064],[.83,.058],[.95,.048],[1,.046]]),skinMat,0,0,0);
+  const ball=ARMG.ball||(ARMG.ball=new THREE.SphereGeometry(1,14,10));
+  add(fore,ball,skinMat,.026,.018,.68,.040,.046,.24);   // cơ cánh tay quay (phình gần khuỷu)
+  add(fore,ball,skinMat,-.026,.014,.62,.036,.042,.22);  // cơ gấp
+  const vein=ARMG.vein||(ARMG.vein=new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.004,.028,.1],[-.008,.040,.3],[.006,.058,.48],[-.004,.064,.66],[.012,.060,.82]].map(v=>new THREE.Vector3(...v))),24,.0021,5));
+  add(fore,vein,darkMat,0,0,0);
+  add(upper,ball,sleeveMat,0,0,0,.062,.062,.13);         // khuỷu
+  add(upper,armGeo('u',[[0,.058],[.12,.060],[.34,.080],[.55,.088],[.78,.076],[1,.070]]),sleeveMat,0,0,0);
+  add(upper,armGeo('r',[[0,.050],[.01,.068],[.07,.072],[.13,.068],[.14,.058]]),sleeveMat,0,0,-.035); // gấu tay áo xắn
+  a.userData.fore=fore;a.userData.upper=upper;
+}
 const KMOD=['knife','butterfly','karambit']; // 3 dòng dao: dao thường, Butterfly, Karambit
 const KROLL=[['knife',70],['butterfly',18],['karambit',12]];
 {const km=c=>new THREE.MeshLambertMaterial({color:c}),sl=km(0x7a6a4f);knifeM.userData.sl=sl;
@@ -1696,8 +1753,9 @@ kb(G,.03,.034,.12,dk,0,-.004,-.015);for(let i=0;i<3;i++)kb(G,.032,.036,.008,grip
 kb(G,.034,.038,.012,brass,0,0,-.074);                          // chốt đồng
 const ring=new THREE.Mesh(new THREE.TorusGeometry(.024,.0065,8,20),dk);ring.rotation.y=Math.PI/2;ring.position.set(0,-.046,.022);G.add(ring)} // vòng ngón, nằm dưới bàn tay
 // --- tay + tay áo dùng chung ---
-kb(knifeM,.07,.05,.09,gl,0,-.005,-.015);for(let i=0;i<4;i++)kb(knifeM,.014,.02,.05,gl,-.026+i*.0175,-.035,-.03,.5);kb(knifeM,.02,.02,.06,gl,.045,0,-.04,0,.3);
-kb(knifeM,.085,.085,.4,sl,0,-.03,.24,.3);kb(knifeM,.092,.092,.04,dk,0,-.01,.07,.3);
+kb(knifeM,.082,.062,.096,gl,0,-.005,-.015);for(let i=0;i<4;i++)kb(knifeM,.014,.02,.05,gl,-.026+i*.0175,-.035,-.03,.5);kb(knifeM,.02,.02,.06,gl,.045,0,-.04,0,.3);
+{const a=new THREE.Group();a.position.set(0,-.008,.045);a.userData.s=1;knifeM.add(a);knifeM.userData.arms=[a];
+kb(a,.082,.074,.04,dk,0,0,.012);buildArm(a,km(0xbd855c),sl)}
 // --- Zeus x27 Taser: thân vàng, 2 đầu điện cực phía trước, tia điện xanh ---
 {const G=mkG('taser'),yl=km(0xf2c200),bk=km(0x1b1c20),gy=km(0x8a9099),bu=new THREE.MeshBasicMaterial({color:0x6fd6ff});
 kb(G,.06,.07,.2,yl,0,.01,-.1);kb(G,.062,.03,.2,bk,0,.04,-.1);kb(G,.05,.1,.05,bk,0,-.06,-.02,.25);
@@ -2060,6 +2118,14 @@ function saveSpot(b){
     if(v>bs){bs=v;best=c}});
   b.spT=now+5000;return b.sp={x:best.x+(Math.random()-.5)*3,z:best.z+(Math.random()-.5)*3,y:best.y};
 }
+function saveIdle(b,dt,navS){
+  const p=b.g.position,c=saveSpot(b);
+  if(Math.hypot(c.x-p.x,c.z-p.z)>6){b.sw=null;navS(b,c.x,c.z,3.4,dt,c.y);return}
+  b.swT=(b.swT||0)-dt;
+  if(b.swT<=0){b.swT=2+Math.random()*3;const l=NAVL.filter(n=>{const d=Math.hypot(n.x-c.x,n.z-c.z);return d<5&&Math.hypot(n.x-p.x,n.z-p.z)>1.5});b.sw=l.length?l[Math.random()*l.length|0]:null}
+  if(b.sw&&Math.hypot(b.sw.x-p.x,b.sw.z-p.z)>.8)navS(b,b.sw.x,b.sw.z,2,dt,b.sw.y);
+  else b.g.rotation.y+=Math.sin(performance.now()/900+p.x+p.z)*dt*1.6; // đứng canh: đảo mắt quan sát
+}
 // ---- Né đòn: khi giao tranh bot luôn di chuyển vòng quanh mục tiêu, đổi hướng thất thường; đang di chuyển thì đánh/bắn kém chính xác hơn ----
 const MOVE_PEN=.35,KNIFE_HIT=.75; // mất tối đa 35% độ chính xác khi vừa chạy vừa đánh
 function dodge(b,dx,dz,near,far,sp,dt,step){
@@ -2120,8 +2186,9 @@ function updateBot(b,dt,diff){
       const v=Math.min(18,Math.sqrt(18*dist))*.72;
       launch(b.ut,new V3(p.x,p.y+1.5,p.z),new V3(dx/dist*v,v,dz/dist*v),b.team,b.st);if(b.lo&&b.lo.nd){b.lo.nd.shift();b.ut=b.lo.nd[0]||null}else b.ut=null;b.cdN=5;
     }
-    if(b.alert>PF.react&&b.cd<=0&&(!sv||dist<18)){
-      b.cd=Math.max(b.w?b.w.rof:.1,(PF.ivl+Math.random()*PF.rnd)*.7); // không bao giờ bắn nhanh hơn tốc bắn thật của súngb.mf=.07;hearSound(p.x,p.z,36,b.mate?bots:mates);
+    if(b.alert>PF.react&&b.cd<=0&&(!sv||dist<30)){
+      b.cd=Math.max(b.w?b.w.rof:.1,(PF.ivl+Math.random()*PF.rnd)*.7); // không bao giờ bắn nhanh hơn tốc bắn thật của súng
+      b.mf=.07;hearSound(p.x,p.z,36,b.mate?bots:mates);
       b.mfm.rotation.z=Math.random()*6.28;
       if(Math.hypot(P.x-p.x,P.z-p.z)<40){const wq=new V3();b.mfm.getWorldPosition(wq);spark(wq,new V3(Math.sin(b.g.rotation.y),0,Math.cos(b.g.rotation.y)),3,5,.2,6)}
       {const aw=b.lo&&b.lo.pr==='awp';sfx(aw?110:170,aw?.35:.12,'sawtooth',aw?.22:.11,.5,p.x,p.z);sfxN(aw?.3:.1,aw?.35:.18,aw?900:1800,p.x,p.z,.7)}
@@ -2173,7 +2240,7 @@ function updateBot(b,dt,diff){
       navS(b,b.wp.x,b.wp.z,2.8,dt,b.wp.y);
     };
     if(B.planted&&!isT&&!defOther(b)&&Math.hypot(B.x-p.x,B.z-p.z)<6){b.hunt=0;b.cvT=0}
-    if(botSaving(b)){const c=saveSpot(b);if(Math.hypot(c.x-p.x,c.z-p.z)>1.2)navS(b,c.x,c.z,3.4,dt,c.y);else if(b.lx!==undefined)b.g.rotation.y=Math.atan2(b.lx-p.x,b.lz-p.z)}
+    if(botSaving(b))saveIdle(b,dt,navS);
     else if(b.cvT>0&&b.safe){
       b.cvT-=dt;
       if(Math.hypot(b.safe.x-p.x,b.safe.z-p.z)>.8)navS(b,b.safe.x,b.safe.z,3.2,dt,b.safe.y);
@@ -2218,7 +2285,7 @@ SITES.forEach(s=>{
 loadMap('horus');
 const inSite=()=>SITES.find(s=>Math.hypot(P.x-s.x,P.z-s.z)<s.r&&P.gy<.8);
 function siteSpot(i){
-  const s=SITES[i],c=NAVL.filter(n=>Math.hypot(n.x-s.x,n.z-s.z)<14);
+  const s=SITES[i],c=NAVL.filter(n=>n.r&&Math.hypot(n.x-s.x,n.z-s.z)<14);
   if(c.length){const n=c[Math.random()*c.length|0];return{x:n.x+(Math.random()-.5)*.6,z:n.z+(Math.random()-.5)*.6,y:n.y}}
   return{x:s.x,z:s.z};
 }
@@ -2375,7 +2442,7 @@ function botHit(t,raw,pen,att,head){if(PV&&PV.co&&t===PV.av){const d=dealDamage(
 function botDown(b,killer,src,head,fk,fl){
   if(PV&&PV.co){if(b===PV.av){b.hp=100;return}if(!PV.host&&!PV.kill){pvSend({t:'bhit',i:b.nid,d:500});b.hp=100;return}}
   skKill(b,killer,head);
-  b.hp=0;if(b.gun)b.gun.visible=false;if(B.holder===b)dropBomb(b.g.position.x,b.g.position.z);dropLoot(b);corpses.push({g:b.g,t:0});if(b.st){b.st.d++;b.st.alive=false}
+  b.hp=0;if(b.gun)b.gun.visible=false;if(B.holder===b)dropBomb(b.g.position.x,b.g.position.z);try{dropLoot(b)}catch(e){console.error(e)}corpses.push({g:b.g,t:0});if(b.st){b.st.d++;b.st.alive=false}
   if(killer){if(!b.st||xTm(killer)!==xTm(b.st)){killer.k++;if(head)killer.hs=(killer.hs||0)+1;if(!TR&&killer===ROS.me[0]&&src&&WDEF[src.k])wuse(src.k).k++}botReward(killer,src,!!b.mate)}const as=assistList(b,killer);
   feed(fk||killer,src,b.st,head,as,fl);
   if(b.mate)mates=mates.filter(x=>x!==b);else bots=bots.filter(x=>x!==b);
@@ -2724,7 +2791,7 @@ function worldTick(dt,diff){
   if(frz>0){frz-=dt;if(frz>0)return;roundGo()}
   if(roundOver){if(B.blew)bots.concat(mates).forEach(b=>{if(b.hp>0){animBot(b,dt);runOn(b,dt)}});return}
   if(KR.on){knifeTick(dt);return}
-  bots.concat(mates).forEach(b=>updateBot(b,dt,diff));
+  bots.concat(mates).forEach(b=>{try{updateBot(b,dt,diff)}catch(e){console.error(e)}});
   botKitPickup();
   if(roundOver)return;
   if(B.planted)tickBomb(dt);else{B.rt-=dt;if(B.rt<=0)endRound('CT','Time’s up – CT wins',3250)}
@@ -3030,7 +3097,7 @@ function knifeAnim(dt){
   const km=P.tzH?'taser':knifeModel(),sm=km==='butterfly'||km==='karambit';
   if(vm.insp>0){const t=vm.insp/inspDur(),v=inspEval(INSP_K,t),w=vm.inspW,e=Math.sin(Math.PI*t)*w;x+=v[0]*w+Math.sin(vm.t*5)*.004*e;y+=v[1]*w+Math.cos(vm.t*4)*.004*e;z+=v[2]*w;rx+=v[3]*w*(sm?.2:1);ry+=v[4]*w*(sm?.2:1);rz+=v[5]*w*(sm?.05:1)}
   knifeFx(km,KNF.on?KNF.t/KNF.dur:-1,KNF.type,vm.insp>0?Math.min(1,vm.insp/inspDur()):-1);
-  knifeM.position.set(x+CFG.vm.x,y+CFG.vm.y,z+CFG.vm.z);knifeM.rotation.set(rx,ry,rz);
+  knifeM.position.set(x+CFG.vm.x,y+CFG.vm.y,z+CFG.vm.z);knifeM.rotation.set(rx,ry,rz);vmArms(knifeM);
 }
 // bắt đầu một đòn: chém chéo luân phiên trái/phải, chém bổ mạnh (chuột phải); sát thương tính tại thời điểm chạm
 function knifeHit(stab){
@@ -3166,19 +3233,20 @@ function vmKit(g,bare){
   const cy=(p,r,l,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,bare?12:24),mcol(c));m.rotation.x=Math.PI/2;m.position.set(x,y,z);p.add(m);return m};
   // cẳng tay: liền cổ tay, mỗi khung hình tự quay về phía vai (vmArms)
   const arm=(h,s,x)=>{const a=grp(h,x,-.008,.038);a.rotation.set(.3,s<0?-.3:0,0);a.userData.s=s;h.userData.arm=a;(g.userData.arms||(g.userData.arms=[])).push(a);
-    bx(a,.064,.052,.07,glove,0,0,.004);bx(a,.078,.078,.055,cuff,0,0,.05);bx(a,.086,.086,1.1,sleeve,0,0,.62)};
-  const hR=(p,x,y,z)=>{const h=grp(p,x,y,z);bx(h,.07,.045,.09,glove,0,0,0);for(let i=0;i<4;i++)bx(h,.014,.02,.05,glove,-.026+i*.0175,-.03,.015,.5);bx(h,.02,.02,.06,glove,.045,0,-.01,0,.3);arm(h,1,0);return h};
-  const hL=(p,x,y,z)=>{const h=grp(p,x,y,z);bx(h,.07,.045,.09,glove,0,0,0);for(let i=0;i<4;i++)bx(h,.014,.02,.05,glove,-.026+i*.0175,.03,.015,-.5);bx(h,.02,.02,.06,glove,-.045,0,-.01,0,-.3);arm(h,-1,-.01);return h};
+    bx(a,.072,.06,.07,glove,0,0,.004);bx(a,.084,.076,.04,cuff,0,0,.038);buildArm(a,mcol(0xbd855c),mcol(sleeve))};
+  const hR=(p,x,y,z)=>{const h=grp(p,x,y,z);bx(h,.082,.056,.096,glove,0,0,0);for(let i=0;i<4;i++)bx(h,.017,.024,.052,glove,-.026+i*.0175,-.03,.015,.5);bx(h,.02,.02,.06,glove,.045,0,-.01,0,.3);arm(h,1,0);return h};
+  const hL=(p,x,y,z)=>{const h=grp(p,x,y,z);bx(h,.082,.056,.096,glove,0,0,0);for(let i=0;i<4;i++)bx(h,.017,.024,.052,glove,-.026+i*.0175,.03,.015,-.5);bx(h,.02,.02,.06,glove,-.045,0,-.01,0,-.3);arm(h,-1,-.01);return h};
+  const freeArm=(h,s,x,y,z)=>{const a=grp(h,x,y,z);a.userData.s=s;(g.userData.arms||(g.userData.arms=[])).push(a);bx(a,.084,.076,.075,cuff,0,0,.022);buildArm(a,mcol(0xbd855c),mcol(sleeve))};
   const nh=s=>(p,x,y,z)=>{const q=grp(p,x,y,z);q.userData.hand=s;return q};
   const hNade=(p,r)=>{const h=grp(p,0,0,-.1);h.rotation.x=.25;const R=r+.008; // bàn tay ôm quanh lựu đạn
     const arc=(y,a0,a1,n,t)=>{const d=(a1-a0)/n;for(let i=0;i<n;i++){const a=a0+d*(i+.5);bx(h,t,t,2*R*Math.sin(Math.abs(d)/2)+.008,glove,R*Math.cos(a),y,-R*Math.sin(a),0,a)}};
     for(let i=0;i<4;i++)arc(.012-i*.02,0,i<3?3.4:2.9,5,.018);
     arc(.034,0,-2.5,4,.021); // ngón cái
-    bx(h,.028,.09,R*1.3,glove,R+.01,-.012,.004);bx(h,.06,.075,.04,cuff,R+.02,-.04,.045,.35,.2);bx(h,.08,.08,.34,sleeve,R+.055,-.105,.21,.35,.2);return h};
+    bx(h,.028,.09,R*1.3,glove,R+.01,-.012,.004);bx(h,.06,.075,.04,cuff,R+.02,-.04,.045,.35,.2);freeArm(h,1,R+.028,-.05,.062);return h};
   const hC4=(p,q)=>{const h=grp(p,0,0,-.1);h.rotation.x=.35; // q: 1 = tay phải, -1 = tay trái
     bx(h,.07,.028,.11,glove,q*.085,-.048,0);for(let i=0;i<3;i++){const x=q*(.052+i*.022);bx(h,.019,.02,.03,glove,x,-.045,-.064);bx(h,.019,.068,.02,glove,x,-.016,-.07)}
     bx(h,.022,.085,.03,glove,q*.111,-.008,.035);bx(h,.028,.018,.075,glove,q*.095,.042,.012);
-    bx(h,.065,.06,.045,cuff,q*.105,-.06,.07,.35,q*.25);bx(h,.08,.08,.34,sleeve,q*.147,-.12,.235,.35,q*.25);return h};
+    bx(h,.065,.06,.045,cuff,q*.105,-.06,.07,.35,q*.25);freeArm(h,q,q*.112,-.067,.085);return h};
   return{grp,bx,cy,hNade,hC4,hR:bare?nh('R'):hR,hL:bare?nh('L'):hL};
 }
 function vmWeapon(w,bare){
@@ -3340,11 +3408,23 @@ function vmC4(){
   return g;
 }
 const SHOULDER={'1':new THREE.Vector3(.42,-.62,-.05),'-1':new THREE.Vector3(-.16,-.62,-.12)},_av=new THREE.Vector3(),_bv=new THREE.Vector3(),_aq=new THREE.Quaternion(),_bq=new THREE.Quaternion(),_fw=new THREE.Vector3(0,0,1);
-function vmArms(m){ // chạy sau khi đã đặt vị trí/góc súng
-  if(!m||!m.userData.arms)return;gun.parent.updateMatrixWorld(true);
+const ARM_L=.3,_cq=new THREE.Quaternion(),_sv=new THREE.Vector3(),_ev=new THREE.Vector3(),_dv=new THREE.Vector3();
+function vmArms(m){ // chạy sau khi đã đặt vị trí/góc súng (hoặc dao)
+  if(!m||!m.userData.arms)return;cam.updateMatrixWorld(true);
+  cam.getWorldQuaternion(_cq);
   for(const a of m.userData.arms){
-    a.getWorldPosition(_av);_bv.copy(SHOULDER[a.userData.s]);gun.parent.localToWorld(_bv).sub(_av).normalize();
-    a.parent.getWorldQuaternion(_aq).invert();a.quaternion.copy(_aq.multiply(_bq.setFromUnitVectors(_fw,_bv)));
+    a.getWorldPosition(_av);cam.worldToLocal(_av);            // cổ tay (toạ độ camera)
+    const S=SHOULDER[a.userData.s];
+    _bv.copy(S).sub(_av).normalize();_bv.x+=a.userData.s*.55;_bv.y-=.08;_bv.z-=.25;_bv.normalize(); // khuỷu đưa ra ngoài để thấy rõ bắp tay
+    _ev.copy(_av).addScaledVector(_bv,ARM_L);
+    _dv.set(S.x+a.userData.s*.06,S.y-.3,S.z+.08).sub(_ev);const len=Math.max(.2,Math.min(.5,_dv.length()));_dv.normalize();
+    const ws=a.parent.getWorldScale(_sv).x||1,gk=(.55+.72*ws)/ws;
+    _bq.setFromUnitVectors(_fw,_bv);
+    a.parent.getWorldQuaternion(_aq).invert();a.quaternion.copy(_aq.multiply(_cq).multiply(_bq));
+    const f=a.userData.fore,u=a.userData.upper;
+    f.position.z=.03;f.scale.set(gk,gk,ARM_L/ws);
+    u.position.z=.03+ARM_L/ws;u.scale.set(gk,gk,len/ws);
+    u.quaternion.copy(_bq.invert().multiply(_aq.setFromUnitVectors(_fw,_dv)));
   }
 }
 function vmUpdate(dt){
@@ -3393,7 +3473,10 @@ function vmUpdate(dt){
   }
   gun.position.set(x+CFG.vm.x,y+CFG.vm.y,z+CFG.vm.z);gun.rotation.set(rx,ry,rz);
   if(ud.mag){const m0=ud.mag0;let f=0,vis=true;if(rp>0){f=rp<.3?rp/.3:rp<.5?1:Math.max(0,1-(rp-.5)/.25);vis=!(rp>.32&&rp<.47)}ud.mag.position.set(m0.x,m0.y-f*.2,m0.z);ud.mag.visible=vis}
-  if(ud.hL){const h0=ud.hL0,s=rp>0?Math.sin(Math.min(1,rp/.8)*Math.PI):0;ud.hL.position.set(h0.x+s*.02,h0.y-s*.1,h0.z+s*.2)}
+  if(ud.hL){const h0=ud.hL0,s=rp>0?Math.sin(Math.min(1,rp/.8)*Math.PI):0;
+    let off=0;if(vm.insp>0){const t=vm.insp/inspDur();off=(ease(cl((t-.03)/.15,0,1))-ease(cl((t-.84)/.13,0,1)))*vm.inspW}
+    const sc=m.scale.x||1;
+    ud.hL.position.set(h0.x+s*.02-off*.16/sc,h0.y-s*.1-off*.34/sc,h0.z+s*.2+off*.3/sc);ud.hL.visible=off<.97}
   if(ud.slide){const s0=ud.slide0,back=(w&&w.ammo===0&&reloadT<=0)?1:0;ud.slide.position.z=s0.z+Math.max(vm.rec*.9,back)*.045}
   if(ud.pump){const s0=ud.pump0;vm.pump=Math.max(0,vm.pump-dt);const kp=1-vm.pump/.6,p=vm.pump>0&&kp>.2?Math.sin((kp-.2)/.8*Math.PI):0;ud.pump.position.z=s0.z+p*.09}
   if(ud.bolt){const s0=ud.bolt0;vm.bolt=Math.max(0,vm.bolt-dt);const kb=1-vm.bolt/.9,on=vm.bolt>0&&kb>.15&&kb<.95,p=on?Math.sin((kb-.15)/.8*Math.PI):0;ud.bolt.position.z=s0.z+p*.08;ud.bolt.rotation.z=-Math.min(1,p*3)*1.1}
@@ -4481,6 +4564,7 @@ if(SV&&SV.rv!==3){ // đổi từ thang CS2 cũ sang ELO FACEIT
   const old=SV.rv===2?(SV.rating||0):Math.max(0,(SV.rating==null?1000:SV.rating)-1000);
   SV.rating=Math.round(500+old*.9);
 }
+if(SV&&!SV.atr2){SV.atr2=1;if(SV.mpx)delete SV.mpx.atr}
 if(SV&&SV.mpv!==4){if(SV.mpx){delete SV.mpx.dock;delete SV.mpx.atr}}
 SV=Object.assign({coins:1000,inv:{},eq:null,rating:null},SV||{},{rv:3,mpv:4}); // người mới bắt đầu ở Level 1
 if(SV.rating==null)SV.rating=0;delete SV.cal; // save cũ còn Unranked cũng về Level 1
@@ -4603,10 +4687,75 @@ const wIcoKey=wk=>wk==='gloves'?'glove':KMOD.includes(wk)||ICN[wk]?wk:'rifle';
 let ARTN=0;
 // vị trí ảnh [x,y,rộng,cao] trên icon 100×40, tính sẵn để khuôn mặt nằm trọn trong dáng súng (ảnh giữ đúng tỉ lệ 5:2)
 const AICON={"18_usp":[-6.1,5,57.1,22.9],"18_mp9":[10.3,5.5,51.4,20.6],"18_aug":[-11.4,8.5,62.9,25.1],"18_xm":[10,9.5,40,16],"19_glock":[7.5,0.2,73.2,29.3],"19_m4s":[-11.2,9.7,43.9,17.6],"19_nova":[-12.6,10.6,48.8,19.5],"19_p90":[-18.5,0.6,95.1,38],"20_deagle":[-25.2,-6,116.7,46.7],"20_mac10":[1.2,1,83.3,33.3],"20_galil":[14,3.6,70,28],"20_scar":[10.2,4.2,73.3,29.3],"21_ak":[-3.9,14.6,39.2,15.7],"21_r8":[32,6,47.4,19],"21_m249":[29.9,8.9,66,26.4],"21_ssg":[41.9,15.1,30.9,12.4],"22_awp":[-32.7,5.6,88.1,35.3],"22_p250":[-2.3,0.3,91.5,36.6],"22_mp5":[-25.1,6.9,74.6,29.8],"22_famas":[-16.6,3.7,98.3,39.3],"23_sg":[4.9,4.2,53.3,21.3],"23_five7":[-2.8,-6.3,86.7,34.7],"23_sawed":[16.2,3.1,60,24],"23_negev":[15.3,2,66.7,26.7],"24_m4":[-17.9,6.4,58.8,23.5],"24_tec9":[2.5,0.4,73.5,29.4],"24_ump":[26.2,1.2,79.4,31.8],"24_g3":[24.9,7.7,55.9,22.4],"25_ak":[-4.1,9.9,46.8,18.7],"25_m4":[-25.7,11.8,49.4,19.7],"25_awp":[-35.8,11.1,64.9,26],"25_deagle":[-18.7,4.3,83.1,33.2]};
+// ---- Họa tiết lấp các khoảng đơn màu của skin anime, chọn theo tông màu từng skin ----
+// [hình, các màu, số hình trên 400×160, cỡ nhỏ nhất, cỡ lớn nhất]
+const AMOTIF={
+18:[['bubble',['#ffffff','#9fd8ff','#2a6fe0'],46,3,11],['spark',['#ffffff','#cfeaff'],30,3,9]],
+19:[['petal',['#ff8fb8','#ffc2d8','#d9557f'],55,4,10],['bubble',['#8fc9e8','#ffffff'],22,3,8]],
+20:[['stripe',['#d9408a','#7a4fc0','#5a3f8a'],24,20,60],['spark',['#ffffff','#a0409a','#5a3f8a'],46,4,10]],
+21:[['dot',['#ffcf2e','#ff6a1a','#a81c14'],120,1.5,4],['slash',['#fff2a0','#ff8a1c','#d0241a'],34,14,42]],
+22:[['spark',['#ffffff','#bcd0ff','#f0c8ff'],55,2,8],['meteor',['#ffffff','#9fe0ff'],14,20,55]],
+23:[['moon',['#fff4c2','#e4d8ff','#6a5ab0'],22,5,11],['zzz',['#ffffff','#d8ccff','#5a4a9a'],20,6,12],['spark',['#ffffff','#fff4c2'],34,2,7]],
+24:[['maple',['#d8341c','#ff8a2a','#8a1c10','#ffc04a'],48,5,14],['spark',['#ffe8c0'],20,2,6]],
+25:[['check',['#e8e8ec','#d8323c'],9,5,8],['slash',['#d8323c','#ff5a64','#6a1a22'],42,16,50],['hex',['#d8323c','#4a4850'],26,5,12]]};
+const AMC={};
+function artMotif(art,W,H,den=1,big=1){ // den: độ dày, big: cỡ hình
+  const key=art+'_'+W+'_'+H+'_'+den;if(AMC[key])return AMC[key];
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),u=W/400;
+  let seed=art*977+13;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const poly=pts=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath()};
+  for(const [kind,cols,n,a,b] of AMOTIF[art]||[]){
+    const num=Math.max(3,Math.round(n*den*H/(160*u))),nx=Math.ceil(Math.sqrt(num*W/H)),ny=Math.ceil(num/nx);
+    for(let i=0;i<nx*ny;i++){ // rải theo ô lưới có xô lệch để không dồn cục, không chừa mảng trống
+      const x=(i%nx+.1+R()*.8)*W/nx,y=((i/nx|0)+.1+R()*.8)*H/ny,r=(a+R()*(b-a))*u*big,col=cols[R()*cols.length|0];
+      g.save();g.translate(x,y);g.fillStyle=g.strokeStyle=col;g.globalAlpha=.55+R()*.4;g.lineWidth=Math.max(1,1.3*u);g.lineCap='round';
+      if(kind==='bubble'){g.beginPath();g.arc(0,0,r,0,7);g.stroke();g.beginPath();g.arc(-r*.35,-r*.35,r*.2,0,7);g.fill()}
+      else if(kind==='dot'){g.beginPath();g.arc(0,0,r,0,7);g.fill()}
+      else if(kind==='spark'){poly([[0,-r],[r*.2,-r*.2],[r,0],[r*.2,r*.2],[0,r],[-r*.2,r*.2],[-r,0],[-r*.2,-r*.2]]);g.fill()}
+      else if(kind==='petal'){g.rotate(R()*6.28);g.beginPath();g.moveTo(0,-r);g.bezierCurveTo(r,-r*.5,r*.7,r*.7,0,r);g.bezierCurveTo(-r*.7,r*.7,-r,-r*.5,0,-r);g.fill()}
+      else if(kind==='stripe'){g.rotate(-.12);g.fillRect(-r,0,r*2,Math.max(1,(1+R()*2.5)*u))}
+      else if(kind==='slash'){g.rotate(-.6);poly([[-r,0],[0,-r*.09],[r,0],[0,r*.09]]);g.fill()}
+      else if(kind==='meteor'){g.rotate(-.55);const q=g.createLinearGradient(-r,0,0,0);q.addColorStop(0,'rgba(255,255,255,0)');q.addColorStop(1,col);g.strokeStyle=q;g.beginPath();g.moveTo(-r,0);g.lineTo(0,0);g.stroke();g.beginPath();g.arc(0,0,1.6*u,0,7);g.fill()}
+      else if(kind==='moon'){g.rotate(-.5);g.beginPath();g.arc(0,0,r,.9,5.38);g.quadraticCurveTo(-r*.1,0,r*Math.cos(.9),r*Math.sin(.9));g.fill()}
+      else if(kind==='zzz'){g.font='bold '+(r*1.6)+'px sans-serif';g.fillText('z',0,0);g.font='bold '+r+'px sans-serif';g.fillText('z',r*.9,-r*.8)}
+      else if(kind==='maple'){g.rotate(R()*6.28);const P=[];[1,.45,.8,.4,.62,.22,.62,.4,.8,.45].forEach((k,j)=>{const t=-1.5708+j*.6283;P.push([Math.cos(t)*r*k,Math.sin(t)*r*k])});poly(P);g.fill();g.beginPath();g.moveTo(0,0);g.lineTo(0,r*1.1);g.stroke()}
+      else if(kind==='check'){g.rotate(-.25);for(let p=0;p<6;p++)for(let q=0;q<3;q++)if((p+q)%2===0)g.fillRect((p-3)*r,(q-1.5)*r,r,r)}
+      else{poly([0,1,2,3,4,5].map(j=>[Math.cos(j*1.0472)*r,Math.sin(j*1.0472)*r]));g.stroke()}
+      g.restore();
+    }
+  }
+  return AMC[key]=c;
+}
+// ảnh gốc + họa tiết chỉ ở những vùng phẳng (ít chi tiết), chừa khuôn mặt
+const AFXC={},AURL={},AMURL={};
+const motifURL=art=>AMURL[art]||(AMURL[art]=artMotif(art,500,200,2.4,1.5).toDataURL());
+function artFx(art){
+  if(AFXC[art])return AFXC[art];
+  const img=ARTIMG[art],F=AFACE[art];if(!F||!img.complete||!img.naturalWidth)return null;
+  const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+  const w=100,h=40,sm=mk(w,h),sg=sm.getContext('2d');sg.drawImage(img,0,0,w,h);
+  const d=sg.getImageData(0,0,w,h).data,flat=new Float32Array(w*h),md=sg.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    let n=0,m=[0,0,0],q=0;
+    for(let j=Math.max(0,y-3);j<=Math.min(h-1,y+3);j++)for(let i=Math.max(0,x-3);i<=Math.min(w-1,x+3);i++){n++;for(let k=0;k<3;k++){const v=d[(j*w+i)*4+k];m[k]+=v;q+=v*v}}
+    const sd=Math.sqrt(Math.max(0,q/n-(m[0]*m[0]+m[1]*m[1]+m[2]*m[2])/(n*n))/3);
+    const face=x>F[0]/4-4&&x<F[2]/4+4&&y>F[1]/4-4&&y<F[3]/4+4;
+    md.data[(y*w+x)*4+3]=face?0:255*Math.max(0,Math.min(1,(34-sd)/20));
+  }
+  sg.putImageData(md,0,0);
+  const layer=mk(800,320),lg=layer.getContext('2d');lg.drawImage(artMotif(art,800,320),0,0);
+  lg.globalCompositeOperation='destination-in';lg.drawImage(sm,0,0,800,320);
+  const out=mk(800,320),og=out.getContext('2d');og.drawImage(img,0,0,800,320);og.drawImage(layer,0,0);
+  return AFXC[art]=out;
+}
+function artURL(art){
+  if(AURL[art])return AURL[art];
+  const c=artFx(art);return c?(AURL[art]=c.toDataURL('image/webp',.9)):ART[art];
+}
 function artSvg(x){
-  const u=ART[x.f.art],q=AICON[x.f.art+'_'+x.w];
+  const u=artURL(x.f.art),q=AICON[x.f.art+'_'+x.w];
   const id='art'+(ARTN++);
-  const bg='<image href="'+u+'" width="100" height="40" preserveAspectRatio="xMidYMid slice"'+(q?' filter="url(#'+id+'b)"':'')+'/>';
+  const bg='<image href="'+u+'" width="100" height="40" preserveAspectRatio="xMidYMid slice"'+(q?' filter="url(#'+id+'b)"':'')+'/>'+(q?'<image href="'+motifURL(x.f.art)+'" width="100" height="40"/>':'');
   return '<svg viewBox="0 0 100 40"><defs><filter id="'+id+'b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><pattern id="'+id+'" patternUnits="userSpaceOnUse" width="100" height="40"><rect width="100" height="40" fill="'+hex(x.c)+'"/>'+bg+(q?'<image href="'+u+'" x="'+q[0]+'" y="'+q[1]+'" width="'+q[2]+'" height="'+q[3]+'"/>':'')+'</pattern></defs><g style="fill:url(#'+id+')" stroke="#0b0d10" stroke-width=".6">'+ICN[wIcoKey(x.w)]+'</g></svg>';
 }
 // ---- Skin anime: khuôn mặt luôn nằm ở phần súng nhìn thấy được, ảnh chỉ phóng đều 2 chiều (không giãn) ----
@@ -4653,7 +4802,7 @@ function artApply(root,x){
   const pad=box.max.x-box.min.x; // chừa lề để trải mặt trên / đầu súng
   const z0=box.min.z-pad,y0=box.min.y-pad,dz=box.max.z+pad-z0,dy=box.max.y+pad-y0;
   const MW=Math.min(220,Math.max(90,Math.round(dz*260))),MH=Math.max(8,Math.round(MW*dy/dz));
-  const fits=[0,1].map(sd=>{ // 0 = bên trái (phía người chơi thấy), 1 = bên phải
+  const fits=!AFACE[art]?null:[0,1].map(sd=>{ // 0 = bên trái (phía người chơi thấy), 1 = bên phải
     const mask=new Uint8Array(MW*MH),zb=new Float32Array(MW*MH).fill(1e9);
     const pr=p=>[(sd?1-(p[2]-z0)/dz:(p[2]-z0)/dz)*MW,(1-(p[1]-y0)/dy)*MH,sd?-p[0]:p[0]];
     const put=(P,val)=>{for(let i=0;i+2<P.length;i+=3)animeTri(mask,zb,MW,MH,pr(P[i]),pr(P[i+1]),pr(P[i+2]),val)};
@@ -4663,14 +4812,19 @@ function artApply(root,x){
   const g=cv.getContext('2d'),tex=new THREE.CanvasTexture(cv),mat=new THREE.MeshLambertMaterial({map:tex});
   const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
   const paint=()=>{const W=cv.width;g.globalCompositeOperation='source-over';g.fillStyle=hex(x.c);g.fillRect(0,0,W,H*2);
-    if(img.naturalWidth){
-      const soft=mk(400,160),sg=soft.getContext('2d');sg.drawImage(img,0,0,400,160);sg.globalCompositeOperation='destination-out';
+    if(img.naturalWidth&&!fits){ // skin hoa văn (không có mặt): phủ kín, giữ đúng tỉ lệ
+      const c=Math.max(W/400,H/160);
+      for(const sd of [0,1]){g.save();g.beginPath();g.rect(0,sd*H,W,H);g.clip();g.drawImage(img,(W-400*c)/2,sd*H+(H-160*c)/2,400*c,160*c);g.restore()}
+    }else if(img.naturalWidth){
+      const fx_=artFx(art)||img;
+      const soft=mk(400,160),sg=soft.getContext('2d');sg.drawImage(fx_,0,0,400,160);sg.globalCompositeOperation='destination-out';
       for(const [ax,ay,bx_,by,rx,ry,rw,rh] of [[0,0,30,0,0,0,30,160],[400,0,370,0,370,0,30,160],[0,0,0,18,0,0,400,18],[0,160,0,142,0,142,400,18]]){
         const q=sg.createLinearGradient(ax,ay,bx_,by);q.addColorStop(0,'#000');q.addColorStop(1,'rgba(0,0,0,0)');sg.fillStyle=q;sg.fillRect(rx,ry,rw,rh)}
       const blur=mk(20,8);blur.getContext('2d').drawImage(img,0,0,20,8);
       const F=AFACE[art],u=W/MW;
       fits.forEach(([fx,fy,fw,fh],sd)=>{g.save();g.beginPath();g.rect(0,sd*H,W,H);g.clip();g.translate(0,sd*H);
         const c=Math.max(W/400,H/160);g.drawImage(blur,(W-400*c)/2,(H-160*c)/2,400*c,160*c); // nền mờ cùng tông
+        {const t=artMotif(art,800,Math.max(32,Math.round(800*H/W)),2.6,1.35);g.drawImage(t,0,0,W,H)} // họa tiết lấp phần nền trống
         const k=fh*u/(F[3]-F[1]);
         g.drawImage(soft,(fx+fw/2)*u-(F[0]+F[2])/2*k,(fy+fh/2)*u-(F[1]+F[3])/2*k,400*k,160*k);
         g.restore()});
