@@ -2875,7 +2875,15 @@ function worldTick(dt,diff){
   if(B.planted)tickBomb(dt);else{B.rt-=dt;if(B.rt<=0)endRound('CT','Time’s up – CT wins',3250)}
 }
 let lastTB='',lastMoney='';
-const rkTag=st=>{const n=st.k-(st.k0||0);return n>=5?'<em class="rkc ace">Ace!</em>':n>0?'<em class="rkc">'+'💀'.repeat(n)+'</em>':''}; // số kill trong round hiện tại
+function isGG(){try{return !!ARC&&ARC.m==='gg'}catch(e){return false}}
+// Gun Game: bảng điểm chỉ gồm tên, số kill, vũ khí đang cầm
+function ggBoard(){
+  const me=ROS.me[0],rows=ROS.me.concat(ROS.en).sort((a,b)=>b.k-a.k);
+  const gn=r=>{const k=LADDER[Math.min(r.k,LADDER.length-1)];return WDEF[k]?WDEF[k].n:'Knife'};
+  const row=(a,b,c,st)=>'<div style="display:grid;grid-template-columns:1fr 70px 160px;gap:12px;padding:5px 18px;'+st+'"><span>'+a+'</span><span style="text-align:center">'+b+'</span><span>'+c+'</span></div>';
+  return '<div class="sbh"><span>GUN GAME | '+mapLogo(CURMAP,20)+MAPD.name+'</span><span>Copycat Shooting 2</span></div>'+row('Name','Kills','Weapon','color:#99a;font-size:12px')+rows.map(r=>row(r===me?esc(CFG.name||'Player'):r.nm,r.k,gn(r),r===me?'color:#ffd75e;font-weight:700':'color:#fff')).join('')+'<div class="ft">TAB – SCOREBOARD</div>';
+}
+const rkTag=st=>{if(isGG())return '';const n=st.k-(st.k0||0);return n>=5?'<em class="rkc ace">Ace!</em>':n>0?'<em class="rkc">'+'💀'.repeat(n)+'</em>':''}; // số kill trong round hiện tại
 // MVP của round: người nhiều điểm nhất trong đội thắng (hoà điểm thì xét sát thương round đó)
 const MVP_PT={kill:2,assist:1,plant:2,defuse:3}; // chỉnh mức điểm ở đây
 let rmvpT=0;
@@ -4199,7 +4207,7 @@ function feed(k,src,v,hs,as,fl){try{xKill(k,v,hs,as)}catch(e){console.error(e)}t
   if(k&&tn(k)===tn(v))f.push('tk');if(!k)f.push('self');
   const em=f.filter(x=>x!=='blind'&&x!=='tk').map(x=>FI[x]?'<img class="fi" src="'+FI[x]+'" title="'+FE[x][1]+'" alt="">':'<span class="fe" title="'+FE[x][1]+'">'+FE[x][0]+'</span>').join('');
   el.className='kfi'+(k===me||v===me?' me':'');
-  el.innerHTML=(k?nm(k)+(as&&as.length?' <span class="as">+ '+assistHtml(as)+'</span>':''):'')+'<b class="kw">'+killIcon(src)+'</b>'+em+nm(v);
+  el.innerHTML=(k?nm(k)+(!isGG()&&as&&as.length?' <span class="as">+ '+assistHtml(as)+'</span>':''):'')+'<b class="kw">'+killIcon(src)+'</b>'+em+nm(v);
   box.appendChild(el);
   while(box.children.length>5)box.removeChild(box.firstChild);
   setTimeout(()=>{if(el.parentNode)el.parentNode.removeChild(el)},6500);
@@ -4384,7 +4392,7 @@ function deathTick(dt){
   dth.t-=dt;
   if(dth.t<-3){dth=null;el.style.display='none';return}
   el.style.display='block';
-  $('dk').innerHTML='<small>KILLED BY</small><b>'+dth.k+'</b><div class="dw">'+killIcon(dth.src)+'<span>'+srcName(dth.src)+'</span></div>'+(dth.as&&dth.as.length?'<small style="letter-spacing:1px;margin-top:6px">+ '+assistHtml(dth.as)+'</small>':'');
+  $('dk').innerHTML='<small>KILLED BY</small><b>'+dth.k+'</b><div class="dw">'+killIcon(dth.src)+'<span>'+srcName(dth.src)+'</span></div>'+(!isGG()&&dth.as&&dth.as.length?'<small style="letter-spacing:1px;margin-top:6px">+ '+assistHtml(dth.as)+'</small>':'');
   $('dy').innerHTML=dth.t>0?'YOU DIED<small>spectating in '+Math.ceil(dth.t)+'…</small>':'';
 }
 
@@ -4562,6 +4570,7 @@ function sbUpdate(){
   e.style.display=on?'block':'none';
   if(!on){sbT=0;return}
   const now=performance.now();if(now-sbT<200)return;sbT=now;
+  if(isGG()){e.innerHTML=ggBoard();return}
   ROS.me[0].alive=P.hp>0;
   const ct=side==='CT',defR=ct?ROS.me:ROS.en,atkR=ct?ROS.en:ROS.me,defS=ct?wins:losses,atkS=ct?losses:wins;
   const L=liveRating();
