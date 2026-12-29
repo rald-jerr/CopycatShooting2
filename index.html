@@ -6646,8 +6646,8 @@ shoot=wrap(shoot,function(f,a){const w=wp(),n=w.ammo;f.apply(this,a);if(w.ammo==
 const clearPing=()=>{if(PING){scene.remove(PING.m);PING=null}};
 sparkTick=wrap(sparkTick,function(f,a){f.apply(this,a);const dt=a[0];FXL=FXL.filter(e=>{e.t-=dt;if(e.v){e.v.y-=9*dt;e.m.position.addScaledVector(e.v,dt);e.m.rotation.x+=dt*14}if(e.t>0)return true;scene.remove(e.m);if(e.m.isLine)e.m.geometry.dispose();return false});if(PING&&(PING.t-=dt)<=0)clearPing()});
 loadMap=wrap(loadMap,function(f,a){DEC.splice(0).forEach(d=>scene.remove(d));clearPing();ORDER=null;return f.apply(this,a)});
-dealDamage=wrap(dealDamage,function(f,a){const r=f.apply(this,a);if(r>0&&a[0].up){a[0].flT=.22;a[0].flS=Math.random()<.5?-1:1}return r});
-animBot=wrap(animBot,function(f,a){f.apply(this,a);const b=a[0];if(!b.up)return;const k=Math.max(0,b.flT||0)/.22;b.flT=(b.flT||0)-a[1];b.up.rotation.x-=.35*k;b.up.rotation.z=.25*k*(b.flS||1)});
+dealDamage=wrap(dealDamage,function(f,a){const r=f.apply(this,a);if(r>0&&a[0].up){a[0].hitT=.22;a[0].hitS=Math.random()<.5?-1:1}return r});
+animBot=wrap(animBot,function(f,a){f.apply(this,a);const b=a[0];if(!b.up)return;const k=Math.max(0,b.hitT||0)/.22;b.hitT=(b.hitT||0)-a[1];b.up.rotation.x-=.35*k;b.up.rotation.z=.25*k*(b.hitS||1)});
 addEventListener('keydown',e=>{if(!running||e.repeat||dead)return;
  if(e.code==='KeyZ'){clearPing();const r=new THREE.Raycaster();r.setFromCamera({x:0,y:0},cam);const h=r.intersectObjects(walls,false)[0],o=r.ray.origin,d=r.ray.direction;let p=h&&h.point;
   if(d.y<-.02){const q=r.ray.at((o.y-(P.gy||0))/-d.y,new V3());if(!p||q.distanceTo(o)<h.distance)p=q}
