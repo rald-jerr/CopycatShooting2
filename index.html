@@ -4084,6 +4084,7 @@ function addDrop(d,x,z,y){
   drops.push({...d,m:g,x,z,t:.5});
 }
 function dropLoot(b){
+  if(KR.on)return; // knife round: bot chết không rớt súng
   const p=b.g.position,lo=b.lo;
   const gk=lo&&WDEF[lo.pr]?lo.pr:(lo&&lo.pi)||(b.team==='T'?'glock':'usp');
   if(WDEF[gk]){const w=mk(gk);w.res=Math.floor(w.res/2);w.sk=b.skk||false;w.skf=rollFloat();addDrop({w},p.x,p.z)}
