@@ -4267,6 +4267,11 @@ function gunGeo(w,pts,holes){
   const g=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:b>0,bevelSize:b,bevelThickness:b,bevelOffset:-b,bevelSegments:2,curveSegments:8});
   g.rotateY(Math.PI/2);g.translate(-w/2+b,0,0);return GGEO[id]=g;
 }
+// Thước ngắm thuần: [u đầu ruồi, cao chân, u khe ngắm, cao chân, cao đường ngắm]
+const IRON={mac10:[.152,.048,-.115,.048,.086],mp9:[.205,.045,-.105,.05,.098],mp7:[.195,.06,-.102,.062,.098],mp5:[.188,.055,-.085,.048,.095],
+  ump:[.232,.05,-.105,.05,.1],p90:[.152,.072,-.1,.064,.11],bizon:[.312,.028,-.09,.048,.092],
+  galil:[.74,.005,.17,.06,.102],ak:[.74,.005,.17,.06,.102],famas:[.245,.142,-.095,.135,.182],m4:[.535,.025,-.09,.062,.11],m4s:[.535,.025,-.09,.062,.11],
+  m249:[.69,.015,-.125,.04,.125],negev:[.69,.015,-.125,.04,.125]};
 function vmWeapon(w,bare){
   const sk=wSkin(w),fin=WFIN[w.k]||[0x1c1e22,0x2a2d33];
   const body=sk?sk.c:fin[1],acc=sk?sk.a:fin[0],dark=0x141518,steel=0x4a4d55;
@@ -4374,20 +4379,20 @@ function vmWeapon(w,bare){
     if(k==='mac10'){
       ex(g,body,.056,[[-.14,-.03],[.17,-.03],[.17,.05],[-.12,.05],[-.14,.032]]);box(g,acc,.05,-.1,.13,-.042,-.03);
       tb(g,steel,.014,.17,.24,.008);tb(g,dark,.019,.215,.25,.008);tb(g,hole,.008,.249,.253,.008);
-      pin(g,steel,.011,.018,.09,.05);box(g,hole,.058,-.02,.06,.012,.034);box(g,dark,.026,-.125,-.105,.05,.072);box(g,dark,.008,.145,.16,.05,.072);
+      pin(g,steel,.011,.018,.09,.05);box(g,hole,.058,-.02,.06,.012,.034);
       for(const x of [-.031,.031])bar(g,steel,.006,-.06,.0,-.22,.0,.01,x);box(g,steel,.07,-.232,-.218,-.05,.012);
       bar(g,rubber,.016,.165,-.028,.185,-.085,.012);bar(g,rubber,.016,.185,-.085,.14,-.04,.01);
       gripMag(.16);guard(g,hu,hy);lu=.17;ly=-.075;mz=.253;
     }else if(k==='mp9'){
       ex(g,body,.052,[[-.13,-.022],[.2,-.022],[.245,.004],[.245,.034],[.21,.05],[-.11,.05],[-.13,.03]]);ex(g,acc,.05,[[-.1,-.04],[.15,-.04],[.19,-.022],[-.13,-.022]]);
-      tb(g,steel,.012,.245,.29,.016);tb(g,hole,.007,.289,.293,.016);rails(g,-.08,.19,.05);box(g,dark,.02,-.12,-.095,.05,.082);box(g,dark,.008,.205,.22,.05,.082);
+      tb(g,steel,.012,.245,.29,.016);tb(g,hole,.007,.289,.293,.016);rails(g,-.08,.19,.05);
       ex(g,acc,.032,[[.15,-.04],[.19,-.04],[.182,-.135],[.148,-.138]]);slots(g,.155,3,.0001,-.1,.035,.004,.028);
       bar(g,dark,.014,-.13,.03,-.25,.028,.012);ex(g,dark,.04,[[-.25,.045],[-.27,.045],[-.28,-.075],[-.262,-.078]]);
       gripMag(.17);guard(g,hu,hy,body,.085);lu=.17;ly=-.11;mz=.293;
     }else if(k==='mp7'){
       ex(g,body,.05,[[-.15,-.028],[.2,-.028],[.24,-.012],[.24,.036],[.215,.048],[-.13,.048],[-.15,.026]]);ex(g,acc,.052,[[-.12,-.042],[.06,-.042],[.09,-.028],[-.14,-.028]]);
       rails(g,-.11,.22,.048,.024);tb(g,steel,.011,.24,.31,.012);tb(g,dark,.017,.29,.325,.012);tb(g,hole,.008,.324,.328,.012);
-      box(g,dark,.008,-.115,-.09,.063,.092);box(g,dark,.008,.185,.205,.063,.092);
+      
       ex(g,acc,.03,[[.13,-.028],[.185,-.028],[.182,-.11],[.152,-.114]]);box(g,hole,.054,.13,.19,.008,.02);
       for(const x of [-.018,.018])bar(g,steel,.007,-.15,.012,-.24,.012,.012,x);ex(g,rubber,.05,[[-.23,.04],[-.252,.04],[-.252,-.06],[-.236,-.06]]);
       gripMag(.175);guard(g,hu,hy,body);lu=.16;ly=-.095;mz=.328;
@@ -4395,15 +4400,15 @@ function vmWeapon(w,bare){
       ex(g,body,.05,[[-.13,-.03],[.12,-.03],[.12,.04],[.09,.05],[-.1,.05],[-.13,.02]]);tb(g,body,.017,-.04,.19,.044);
       tb(g,dark,.031,.19,.47,.004);tb(g,steel,.033,.2,.212,.004);tb(g,steel,.033,.44,.452,.004);tb(g,hole,.009,.469,.474,.004);
       ex(g,acc,.058,[[.12,-.038],[.25,-.03],[.27,-.01],[.27,.022],[.12,.034]]);slots(g,.14,4,.03,-.012,.061,.008);
-      tb(g,steel,.006,.05,.16,.072,.03);pin(g,dark,.006,.034,.06,.062,.017);pin(g,dark,.005,.03,.155,.062,.016);pin(g,dark,.018,.022,-.085,.064);box(g,dark,.008,.17,.2,.05,.07);
-      const r=new THREE.Mesh(new THREE.TorusGeometry(.018,.004,8,16),mcol(dark));r.position.set(0,.078,-.19);g.add(r);box(g,dark,.004,.188,.192,.066,.082);
+      tb(g,steel,.006,.05,.16,.072,.03);pin(g,dark,.006,.034,.06,.062,.017);pin(g,dark,.005,.03,.155,.062,.016);
+      
       curvedMag(mg,dark,.026,.085,-.03,.18,.05,.055,true);box(g,acc,.052,.055,.118,-.048,-.028);
       ex(g,acc,.044,[[-.13,.028],[-.24,.026],[-.33,.02],[-.335,-.09],[-.31,-.092],[-.25,-.04],[-.13,-.022]]);box(g,rubber,.048,-.345,-.33,-.092,.024);
       pgrip(g,acc,hu,hy,.036);guard(g,hu,hy);lu=.2;ly=-.07;mz=.474;
     }else if(k==='ump'){
       ex(g,body,.056,[[-.14,-.03],[.22,-.03],[.26,-.008],[.26,.034],[.23,.052],[-.12,.052],[-.14,.03]]);ex(g,acc,.058,[[.04,-.05],[.21,-.048],[.25,-.02],[.04,-.02]]);
       rails(g,-.08,.21,.052);tb(g,steel,.015,.26,.33,.008);tb(g,hole,.01,.329,.333,.008);slots(g,.14,3,.03,.006,.059,.02,.012);
-      box(g,dark,.008,-.115,-.095,.052,.092);box(g,dark,.008,.225,.24,.052,.09);
+      
       ex(mg,dark,.032,[[.05,-.04],[.11,-.04],[.128,-.21],[.068,-.214]]);for(let i=0;i<3;i++)box(mg,rail,.035,.075+i*.004,.105+i*.004,-.1-i*.035,-.092-i*.035);
       ex(g,acc,.036,[[-.14,.04],[-.33,.038],[-.345,.02],[-.345,-.09],[-.31,-.092],[-.14,-.02]],[[[-.165,.014],[-.31,.012],[-.31,-.058],[-.17,-.008]]]);box(g,rubber,.04,-.36,-.342,-.09,.03);
       pgrip(g,acc,hu,hy,.036);guard(g,hu,hy);lu=.2;ly=-.075;mz=.333;
@@ -4416,15 +4421,14 @@ function vmWeapon(w,bare){
       for(let i=0;i<9;i++)box(mg,brass,.049,-.19+i*.028,-.172+i*.028,.046,.058);
       box(g,body,.056,-.27,-.21,.04,.066);
       ex(g,body,.052,[[.078,.04],[.16,.04],[.145,.074],[.08,.074]]); // đế kính ngắm
-      ex(g,dark,.03,[[.085,.072],[.14,.072],[.14,.094],[.128,.114],[.098,.114],[.085,.098]],[[[.094,.082],[.131,.082],[.131,.093],[.123,.104],[.102,.104],[.094,.095]]]);
-      pin(g,glass,.009,.006,.113,.093);box(g,rail,.064,-.02,.06,.004,.012);
+      box(g,rail,.064,-.02,.06,.004,.012);
       tb(g,steel,.013,.19,.25,.008);tb(g,dark,.018,.235,.27,.008);tb(g,hole,.008,.269,.273,.008);box(g,rubber,.068,-.285,-.266,-.122,.044);
       ex(g,steel,.007,[[.024,-.028],[.038,-.028],[.032,-.05,.042,-.066],[.034,-.068],[.018,-.05,.024,-.028]]);
       pin(g,dark,.008,.07,-.2,-.02);pin(g,dark,.006,.07,.15,.005);
       lu=.125;ly=-.105;mz=.273;
     }else{ // PP-Bizon: thân AK, băng xoắn hình ống dưới nòng
       ex(g,body,.05,[[-.16,-.028],[.14,-.028],[.14,.03],[.09,.05],[-.11,.05],[-.16,.026]]);box(g,body,.046,.14,.3,-.008,.03);
-      tb(g,steel,.012,.3,.4,.012);tb(g,dark,.017,.37,.41,.012);tb(g,hole,.008,.409,.413,.012);box(g,dark,.014,.3,.325,.02,.072);box(g,dark,.02,-.02,.02,.05,.07);
+      tb(g,steel,.012,.3,.4,.012);tb(g,dark,.017,.37,.41,.012);tb(g,hole,.008,.409,.413,.012);
       tb(mg,acc,.037,.035,.31,-.046);tb(mg,dark,.039,.022,.036,-.046);tb(mg,dark,.039,.31,.324,-.046);for(let i=0;i<6;i++)tb(mg,rail,.0385,.07+i*.04,.078+i*.04,-.046);
       for(const y of [.028,-.005])bar(g,steel,.014,-.16,y,-.32,y-.02,.012);box(g,dark,.036,-.335,-.318,-.075,.022);
       pgrip(g,acc,hu,hy,.034);guard(g,hu,hy);slots(g,-.06,1,.1,.008,.053,.008,.1);lu=.2;ly=-.105;mz=.413;
@@ -4441,7 +4445,7 @@ function vmWeapon(w,bare){
       box(g,dark,.04,.14,.24,.022,.062);bar(g,dark,.012,.15,.062,.23,.072,.01);
       ex(g,fur,.064,[[.23,-.038],[.45,-.028],[.45,.014],[.23,.02]]);ex(g,fur,.05,[[.25,.03],[.43,.03],[.43,.062],[.25,.064]]);slots(g,.28,3,.05,.036,.053,.014,.018);
       tb(g,steel,.012,.43,.56,.047);tb(g,steel,.0115,.45,.82,.002);box(g,dark,.036,.45,.47,-.03,.03);box(g,dark,.026,.54,.57,-.01,.062);
-      ex(g,dark,.02,[[.72,-.032],[.76,-.032],[.752,.085],[.736,.085]]);tb(g,dark,.016,.81,.86,.002);tb(g,hole,.008,.859,.864,.002);tb(g,steel,.004,.5,.81,-.026);
+      ex(g,dark,.02,[[.72,-.032],[.76,-.032],[.752,.012],[.736,.012]]);tb(g,dark,.016,.81,.86,.002);tb(g,hole,.008,.859,.864,.002);tb(g,steel,.004,.5,.81,-.026);
       curvedMag(mg,gk?dark:body===0x25272b?0x2b2724:body,.034,.095,-.035,.2,.078,gk?.09:.115,true);
       if(gk){for(const y of [.018,-.02])bar(g,dark,.018,-.15,y,-.39,y-.035,.016);bar(g,dark,.018,-.19,.012,-.27,-.04,.012);ex(g,rubber,.038,[[-.385,.005],[-.41,.005],[-.41,-.11],[-.385,-.11]]);
         for(const x of [-.012,.012])bar(g,steel,.006,.46,-.034,.7,-.03,.007,x)}
@@ -4459,7 +4463,7 @@ function vmWeapon(w,bare){
     }else if(k==='famas'){
       ex(g,body,.064,[[-.42,.03],[.2,.03],[.42,.016],[.43,-.032],[.3,-.05],[.05,-.05],[.0,-.03],[-.14,-.03],[-.19,-.075],[-.34,-.09],[-.42,-.13]]);
       ex(g,acc,.038,[[-.22,.03],[-.14,.132],[-.11,.145],[.25,.145],[.29,.132],[.37,.02],[.33,.02],[.26,.112],[-.12,.112],[-.18,.03]]); // quai xách dài đặc trưng
-      box(g,dark,.014,-.02,.04,.145,.166);tb(g,steel,.012,.43,.6,.0);tb(g,steel,.018,.6,.64,.0);tb(g,dark,.015,.64,.71,.0);tb(g,hole,.008,.709,.713,.0);box(g,dark,.014,.55,.575,.0,.08);
+      tb(g,steel,.012,.43,.6,.0);tb(g,steel,.018,.6,.64,.0);tb(g,dark,.015,.64,.71,.0);tb(g,hole,.008,.709,.713,.0);
       for(const x of [-.036,.036])bar(g,steel,.008,.38,.012,.06,.022,.009,x);
       ex(mg,dark,.032,[[-.245,-.04],[-.17,-.04],[-.145,-.23],[-.22,-.235]]);
       ex(g,dark,.018,[[-.04,-.03],[.085,-.03],[.085,-.09],[.05,-.172],[-.09,-.172],[-.095,-.155],[.04,-.155],[.068,-.088],[.068,-.046],[-.04,-.046]]);
@@ -4478,12 +4482,12 @@ function vmWeapon(w,bare){
       const s=k==='m4s';
       ex(g,body,.048,[[-.15,.006],[.2,.006],[.2,.052],[-.11,.052],[-.15,.03]]);
       ex(g,body,.052,[[-.15,.006],[.17,.006],[.17,-.055],[.06,-.058],[.045,-.03],[-.14,-.028]]);
-      rails(g,-.11,.2,.052,.022);box(g,dark,.014,-.155,-.108,.046,.066);box(g,dark,.026,-.1,-.075,.067,.105);box(g,hole,.05,-.085,-.06,.082,.096);
+      rails(g,-.11,.2,.052,.022);box(g,dark,.014,-.155,-.108,.046,.066);
       if(s){tb(g,acc,.036,.2,.47,.018);for(let i=0;i<5;i++)for(const x of [-.035,.035])pin(g,hole,.007,.004,.24+i*.045,.018,x);rails(g,.2,.47,.047,.018)}
       else{box(g,acc,.058,.2,.45,-.016,.052);rails(g,.2,.45,.052,.022);for(const x of [-.033,.033]){box(g,rail,.008,.21,.44,.008,.028,x)}
         for(let i=0;i<8;i++)box(g,rail,.034,.215+i*.029,.23+i*.029,-.028,-.016)}
       tb(g,steel,.025,.17,.2,.018);tb(g,steel,.011,.45,.64,.018);
-      ex(g,dark,.018,[[.49,.018],[.565,.018],[.535,.12],[.518,.12]]);box(g,dark,.03,.49,.565,-.004,.03);
+      box(g,dark,.03,.49,.565,-.004,.03);
       if(s){tb(g,dark,.027,.58,.92,.018);for(let i=0;i<3;i++)tb(g,rail,.0285,.6+i*.14,.615+i*.14,.018);tb(g,hole,.01,.919,.924,.018);mz=.924}
       else{tb(g,steel,.01,.64,.8,.018);tb(g,dark,.016,.8,.86,.018);slots(g,.812,3,.014,.012,.035,.012,.006);tb(g,hole,.009,.859,.864,.018)}
       curvedMag(mg,dark,.032,.11,-.05,.19,.068,.045,true);
@@ -4564,13 +4568,13 @@ function vmWeapon(w,bare){
     const hu=-.06,hy=-.13,neg=k==='negev';const mg=grp(g,0,0,0);ud.mag=mg;
     ex(g,body,.07,[[-.18,-.06],[.2,-.06],[.22,-.03],[.22,.042],[-.14,.042],[-.18,.02]]);
     ex(g,body,.06,[[-.12,.042],[.18,.042],[.16,.07],[-.09,.07]]);rails(g,-.08,.15,.07,.028); // nắp nạp đạn
-    box(g,dark,.014,-.14,-.11,.042,.11);
+    
     ex(g,acc,.072,neg?[[.22,-.058],[.44,-.05],[.44,.026],[.22,.03]]:[[.22,-.07],[.42,-.056],[.45,-.02],[.22,-.01]]);
     if(neg){rails(g,.23,.43,.026,.026);for(const x of [-.039,.039])box(g,rail,.008,.23,.43,-.022,.002,x);slots(g,.25,5,.036,-.046,.075,.014)}
     else{box(g,steel,.05,.22,.46,.028,.05);slots(g,.24,7,.03,.033,.053,.012,.014)}
     tb(g,steel,.015,.22,.76,.008);tb(g,steel,.011,.22,.6,-.024);box(g,dark,.03,.58,.62,-.034,.026);
-    tb(g,dark,.019,.76,.82,.008,0,.022);tb(g,hole,.01,.819,.824,.008);ex(g,dark,.014,[[.66,.012],[.71,.012],[.695,.1],[.68,.1]]);
-    bar(g,steel,.012,.3,.05,.33,.13,.012);bar(g,steel,.012,.47,.026,.44,.13,.012);box(g,rubber,.024,.32,.45,.122,.144); // quai xách
+    tb(g,dark,.019,.76,.82,.008,0,.022);tb(g,hole,.01,.819,.824,.008);
+    bar(g,steel,.012,.3,.04,.33,.1,.012,.06);bar(g,steel,.012,.47,.026,.44,.1,.012,.06);box(g,rubber,.024,.32,.45,.092,.114,.06); // quai xách gập sang bên, không che đường ngắm
     bipod(g,.58,-.04,.22);
     if(neg){ex(mg,acc,.11,[[.01,-.06],[.16,-.06],[.18,-.11,.16,-.19],[.085,-.235,.01,-.19],[-.01,-.11,.01,-.06]]);pin(mg,dark,.038,.115,.085,-.135);
       for(let i=0;i<5;i++)box(mg,brass,.02,.02+i*.012,.03+i*.012,-.075+i*.007,-.055+i*.007,-.045);
@@ -4581,6 +4585,10 @@ function vmWeapon(w,bare){
     box(g,rubber,.056,-.468,-.443,-.15,.032);pgrip(g,acc,hu,hy,.036);guard(g,hu,hy);
     for(const u of [-.13,.0,.15])pin(g,steel,.007,.075,u,-.03);pin(g,dark,.014,.03,.02,.012,.042);
     hR(g,0,hy,-hu);ud.hL=hL(g,0,-.095,-.34);tz=-.824;sc=.6;
+  }
+  if(IRON[k]){const [uf,yf,ur,yr,Y]=IRON[k];
+    box(g,dark,.014,uf-.016,uf+.012,yf,Y-.02);box(g,steel,.009,uf-.004,uf+.004,Y-.022,Y);       // đế + đầu ruồi trụ
+    box(g,dark,.03,ur-.008,ur+.008,Math.min(yr,Y-.026),Y-.014);for(const x of [-.0095,.0095])box(g,dark,.007,ur-.006,ur+.006,Y-.016,Y,x); // khe ngắm
   }
   const tip=mkFlash(['m4s','usp','mp5'].includes(w.k)?.14:w.cat===4&&w.pel?.42:.3);
   tip.position.set(0,0,tz-.05);tip.visible=false;g.add(tip);ud.tip=tip;g.scale.setScalar(sc);
@@ -4719,6 +4727,11 @@ function vmUpdate(dt){
   if(mv&&spd>3.5){const a=vm.bob*2,j=Math.pow(Math.abs(Math.sin(a/2)),6);y-=j*.014*mv;rx+=j*.018*mv;rz+=Math.sin(a/2)*.012*mv}
   if(ud.dual){z-=vm.rec*.045;rx-=vm.rec*.06}
   gun.position.set(x+CFG.vm.x,y+CFG.vm.y,z+CFG.vm.z);gun.rotation.set(rx,ry,rz);gun.scale.set(1,1,1);
+  const ir=w&&m&&IRON[w.k];
+  vm.ads=ir?(vm.ads||0)+((P.zoom&&reloadT<=0&&vm.insp<=0&&!(vm.sw>0)?1:0)-(vm.ads||0))*Math.min(1,dt*16):0;
+  if(ir){const a=vm.ads,sc=m.scale.y,L=(v,t)=>v+(t-v)*a; // đưa khe ngắm và đầu ruồi về đúng giữa màn hình
+    gun.position.set(L(gun.position.x,0),L(gun.position.y,-ir[4]*sc-dE*.4),L(gun.position.z,-.26+ir[2]*sc+vm.rec*.025));
+    gun.rotation.set(L(rx,dE),L(ry,0),L(rz,0))}
   const rl=rp>0?rlSetup(m,ud):ud.rl;
   if(ud.mag){const m0=ud.mag0;let f=0,vis=true;if(rp>0&&!shells){f=rlSeg(rp,.13,.3)-rlSeg(rp,.53,.66);vis=!(rp>.36&&rp<.5)}ud.mag.position.set(m0.x,m0.y-f*.22,m0.z);ud.mag.visible=vis}
   if(ud.hL){const h0=ud.hL0,s=0;
@@ -4781,7 +4794,8 @@ function vmUpdate(dt){
   else if(vm.dm){gun.remove(vm.dm);vm.dm=null;if(m)m.visible=true}
   if(!dfn&&B.prog>0&&P.c4&&!dead&&m&&m.userData.hr){const k=(B.prog%.38)/.38,t=Math.sin(Math.PI*Math.min(1,k*2)),n=(B.prog/.38|0)%3;for(const [o,o0] of m.userData.hr)o.position.set(o0.x-.02+n*.016,o0.y-t*.025,o0.z)}
   vmArms(dfn?vm.dm:m);vmMirror(gun);
-  if(vmTip)vmTip.visible=mfT>0;mfT=Math.max(0,mfT-dt);
+  if(vmTip)vmTip.visible=mfT>0&&!(vm.ads>.5); // ngắm thước: không để chớp lửa che đầu ruồi
+ mfT=Math.max(0,mfT-dt);
 }
 // ---- Hiệu ứng skin cao cấp (súng / dao / găng) ----
 const FXC={shine:0xfff2cc,pulse:0xffffff,rainbow:0xff5ad2,fire:0xff6a1a,ice:0x9fe8ff,elec:0x4ac0ff,gold:0xffd24a,void:0x9b4dff};
@@ -4888,7 +4902,7 @@ const knifeModel=()=>KMOD.find(m=>SV&&SV.eq&&SV.eq[m])||'knife';
 function gunLook(){
   if(!P.kf)P.tzH=false;
   if(!P.kf&&!P.nm&&!P.c4&&!P.slots[P.cur]){if(P.slots[1-P.cur])P.cur=1-P.cur;else P.kf=true}
-  if(P.zoom&&(P.kf||P.nm||P.c4||!canScope(wp())))setZoom(0);knifeM.visible=!!P.kf;gun.visible=!P.kf&&!P.zoom;knifeM.userData.sl.color.set(side==='T'?0x7a6a4f:0x2b3a55);
+  if(P.zoom&&(P.kf||P.nm||P.c4||!canScope(wp())))setZoom(0);knifeM.visible=!!P.kf;gun.visible=!P.kf&&(!P.zoom||!!(wp()&&IRON[wp().k]));knifeM.userData.sl.color.set(side==='T'?0x7a6a4f:0x2b3a55);
   const km0=P.tzH?'taser':knifeModel(),ks=skinFor(km0),ku=knifeM.userData;for(const m in ku.mods)ku.mods[m].visible=m===km0;if(ku.bl){ku.eg.color.set(ks?ks.c:0xcfd6dd).lerp(new THREE.Color(0xffffff),.4);ku.eg.emissive.copy(ku.eg.color).multiplyScalar(.1);ku.bl.color.set(ks?ks.c:0xcfd6dd);ku.hd.color.set(ks?ks.a:0x23252a);const g0=skinFor('gloves');ku.gl.color.set(g0?g0.c:0x1d1d20);wearMat(ku.cf,g0,g0?g0.a:0x14151a);wearMat(ku.bl,ks,ks?ks.c:0xcfd6dd);wearMat(ku.hd,ks,ks?ks.a:0x23252a);wearMat(ku.gl,g0,g0?g0.c:0x1d1d20);if(km0==='bayonet'&&!ks){const t=dopplerP1();for(const mt of [ku.bl]){mt.map=t;mt.color.set(0xffffff);mt.needsUpdate=true}}fxKnife(ks,g0)}
   const w=wp(),sk=wSkin(w),gs=skinFor('gloves'),key=P.kf?'kf':P.c4?'c4'+side:(P.nm?'n'+P.sel+side:w.k+'|'+(typeof stkSig==='function'?stkSig(w):'')+'|'+(sk?sk.key+'@'+sk.fl:'')+side)+'|'+(gs?gs.key+'@'+gs.fl:'');
   if(key===vmKey)return;
@@ -5085,9 +5099,9 @@ function scopeBlur(dt){
 function setZoom(l){
   const w=wp();if(l&&!P.zoom)P.zAt=performance.now();P.zoom=l||0;
   zt=P.zoom&&canScope(w)?zoomLevels(w)[P.zoom]:FOV0;
-  $('scope').style.display=P.zoom&&!isDot(w)?'block':'none';redDot(!!P.zoom&&isDot(w)&&!dead);$('scope').classList.toggle('lite',!!(w&&w.cat!==3));
+  $('scope').style.display=P.zoom&&!isDot(w)?'block':'none';redDot(!!P.zoom&&isDot(w)&&!IRON[w.k]&&!dead);$('scope').classList.toggle('lite',!!(w&&w.cat!==3));
   $('cross').style.display=P.zoom?'none':'';if(!P.zoom){scBlur=0;$('scope').style.setProperty('--cb','0px')}
-  gun.visible=!P.kf&&!P.zoom;
+  gun.visible=!P.kf&&(!P.zoom||!!IRON[w.k]);
 }
 // ---- Đồ rơi từ người đã chết (nhặt bằng phím Dùng) ----
 let drops=[];
@@ -5707,7 +5721,7 @@ function update(dt){
   }
   cd-=dt;kick=0;P.sprayT=(P.sprayT||0)+dt;
   P.slots.forEach(w=>{if(w&&w.cyc>0)w.cyc-=dt});
-  {const cw=P.kf?'kf':P.nm?'nm':P.c4?'c4':wp();if(cw!==P.held){if(P.held!==undefined){firing=false;cd=.3}P.held=cw}}
+  {const cw=P.kf?'kf':P.nm?'nm':P.c4?'c4':wp();if(cw!==P.held){if(P.held!==undefined){firing=false;cd=.25;P.inacc=0;P.shots=0;vm.rec=0} /* bỏ thời gian chờ và độ giật còn lại của súng cũ */P.held=cw}}
   {const w0=wp(),rs=w0&&P.sprayT>w0.rof+.12;P.pp*=Math.exp(-dt*(rs?8:1.4));P.py*=Math.exp(-dt*(rs?8:1.4));P.inacc=Math.max(0,P.inacc-dt*(rs?.12:.04));if(w0&&P.sprayT>w0.rof+.3)P.shots=0}
   if(reloadT>0){reloadT-=dt;if(reloadT<=0){const w=wp(),n=Math.min(w.mag,w.res);w.res-=n;w.ammo=n;hud()}}
   if(P.tzT>0){const o=Math.ceil(P.tzT);P.tzT=Math.max(0,P.tzT-dt);if(Math.ceil(P.tzT)!==o)hud()}
