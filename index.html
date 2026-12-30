@@ -663,8 +663,9 @@ function floorPatch(x,z,w,d,color,y){
   m.rotation.x=-Math.PI/2;m.position.set(x,y||.01,z);scene.add(m);mapObjs.push(m);
 }
 // hộp: y0 = đáy, h = đỉnh; st = đứng/đi lên được trên mặt (bậc thang, sàn lầu, bệ cửa sổ)
+const ROOF_UP=2,CLIMB_MAX=4.1; // nâng nóc thêm 2m · không leo được khối cao hơn mức này
 function addBox(x,z,w,d,h,color,o){
-  o=o||{};const y0=o.y0||0;
+  o=o||{};const y0=o.y0||0;if(h>=4.5)h+=ROOF_UP; // nâng nóc nhà/tường cao
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h-y0,d),new THREE.MeshLambertMaterial({color}));
   m.position.set(x,(y0+h)/2,z);scene.add(m);walls.push(m);
   aabbs.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0,h,st:!!o.st});
@@ -1461,7 +1462,7 @@ function boxTop(x,z,fy){let g=0;for(const a of aabbs)if(isBox(a)&&a.h>g&&a.h<=fy
 // mặt trên của BẤT KỲ khối nào (kể cả tường cao, khối lơ lửng) đều đứng được
 function topAt(x,z,fy){let g=0;for(const a of aabbs)if(a.h>g&&a.h<=fy+.25&&Math.hypot(x-Math.max(a.x0,Math.min(x,a.x1)),z-Math.max(a.z0,Math.min(z,a.z1)))<.4)g=a.h;return g}
 // mép khối thấp nhất phía trước mà tay với tới được (để leo)
-function ledgeAt(x,z,fy){let r=null;for(const a of aabbs)if(a.h>fy-.05&&a.y0<=fy+2&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1&&(!r||a.h<r.h))r=a;return r}
+function ledgeAt(x,z,fy){let r=null;for(const a of aabbs)if(a.h<=CLIMB_MAX&&a.h>fy-.05&&a.y0<=fy+2&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1&&(!r||a.h<r.h))r=a;return r}
 // trần: đáy khối lơ lửng chặn đầu khi nhảy/leo
 function ceilAt(x,z,head){let c=1e9;for(const a of aabbs)if(a.y0>=head-.08&&a.y0<c&&x>a.x0-.25&&x<a.x1+.25&&z>a.z0-.25&&z<a.z1+.25)c=a.y0;return c}
 const jumpVel=()=>6; // nhảy cao cố định ~1m, không tự bật cao trước box lớn
@@ -1535,7 +1536,23 @@ function nearNode(x,z,y){
   if(!best)for(const n of NAVL){const d=Math.hypot(n.x-x,n.z-z)+(hy?Math.abs(n.y-y)*4:0);if(d<bd){bd=d;best=n}}
   return best;
 }
-function findPath(x,z,tx,tz,y,ty){
+// ---- Bot né khói và lửa: không tự lao vào, chỉ liều khi sắp thua vì hết giờ ----
+function hzList(b){
+  const gy=b.gy||0,out=[];
+  const urgent=!roundOver&&((B.planted&&b.team==='CT'&&B.t<(b.kit?5:10)+10)||(!B.planted&&b.team==='T'&&B.rt<25)||!!(B.planted&&b.flee&&!b.fled));
+  if(!(urgent&&b.hp>60))for(const f of fires)if(Math.abs(f.m.position.y-gy)<2.5)out.push({x:f.x,z:f.z,r:f.r+.5});
+  if(!urgent&&!b.esc_)for(const m of smokes)if(!(m.dent>0)&&Math.abs(m.y-gy)<2.5)out.push({x:m.x,z:m.z,r:m.r});
+  return out;
+}
+const hzAt=(hz,x,z)=>hz.find(h=>Math.hypot(h.x-x,h.z-z)<h.r);
+// đoạn thẳng có đi sâu vào vùng nguy hiểm không (đi ra khỏi vùng đang đứng thì được)
+function hzCross(hz,ax,az,bx,bz){
+  return hz.some(h=>{
+    const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((h.x-ax)*dx+(h.z-az)*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(ax+dx*t-h.x,az+dz*t-h.z);
+    return d<h.r&&d<Math.hypot(ax-h.x,az-h.z)-.05;
+  });
+}
+function findPath(x,z,tx,tz,y,ty,hz){
   const s=nearNode(x,z,y),g=nearNode(tx,tz,ty);
   if(!s||!g)return null;
   if(s===g)return [g];
@@ -1547,7 +1564,7 @@ function findPath(x,z,tx,tz,y,ty){
     const id=pop()[1];if(cl[id])continue;cl[id]=1;
     if(id===g.id)break;
     const n=NAVL[id];
-    for(const m of n.nb){const c=gs[id]+Math.hypot(m.x-n.x,m.z-n.z)+Math.abs(m.y-n.y)*.5;if(c<gs[m.id]){gs[m.id]=c;from[m.id]=id;push(m.id,c+Math.hypot(m.x-g.x,m.z-g.z))}}
+    for(const m of n.nb){const c=gs[id]+Math.hypot(m.x-n.x,m.z-n.z)+Math.abs(m.y-n.y)*.5+(hz&&hz.length&&hzAt(hz,m.x,m.z)?80:0);if(c<gs[m.id]){gs[m.id]=c;from[m.id]=id;push(m.id,c+Math.hypot(m.x-g.x,m.z-g.z))}}
   }
   if(from[g.id]<0)return null;
   const path=[];for(let id=g.id;id>=0;id=from[id])path.push(NAVL[id]);
@@ -1557,16 +1574,21 @@ function navStep(b,tx,tz,sp,dt,ty){
   const p=b.g.position,d=Math.hypot(tx-p.x,tz-p.z),gy=b.gy||0,hy=ty!=null;
   if(d<.6&&(!hy||Math.abs(ty-gy)<1))return;
   let gx=tx,gz=tz;
+  const hz=hzList(b);
+  // đích nằm trong khói/lửa: đứng chờ ở ngoài rìa, canh vào đó
+  const th=hzAt(hz,tx,tz);
+  if(th){const hd=Math.hypot(th.x-p.x,th.z-p.z);if(hd>=th.r&&hd<th.r+1.5){b.g.rotation.y=Math.atan2(th.x-p.x,th.z-p.z);b.stT=0;return}}
+  if(hz.length!==(b.hzN||0)){b.hzN=hz.length;b.nvT=0;b.nvC=0} // khói/lửa mới xuất hiện hoặc tan: tính lại đường
   b.nvC=(b.nvC||0)-dt;
-  if(b.nvC<=0){b.nvC=.3;b.nvOk=(!hy||Math.abs(ty-gy)<1.2)&&(d<5||segClear(p.x,p.z,tx,tz,.5,gy))}
+  if(b.nvC<=0){b.nvC=.3;b.nvOk=(!hy||Math.abs(ty-gy)<1.2)&&(d<5||segClear(p.x,p.z,tx,tz,.5,gy))&&!hzCross(hz,p.x,p.z,tx,tz)}
   if(!b.nvOk){
     b.nvT=(b.nvT||0)-dt;
     const key=Math.round(tx/3)+','+Math.round(tz/3)+','+(hy?Math.round(ty):'');
-    if(!b.nvp||b.nvK!==key||b.nvT<=0){b.nvK=key;b.nvT=.8;b.nvp=findPath(p.x,p.z,tx,tz,gy,hy?ty:null)}
+    if(!b.nvp||b.nvK!==key||b.nvT<=0){b.nvK=key;b.nvT=.8;b.nvp=findPath(p.x,p.z,tx,tz,gy,hy?ty:null,hz)}
     const path=b.nvp;
     if(path&&path.length){
       while(path.length>1&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<1.6&&Math.abs(path[0].y-gy)<1)path.shift();
-      let k=0;for(let i=1;i<Math.min(path.length,5);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.5,gy))k=i;
+      let k=0;for(let i=1;i<Math.min(path.length,5);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.5,gy)&&!hzCross(hz,p.x,p.z,path[i].x,path[i].z))k=i;
       gx=path[k].x;gz=path[k].z;
       if(path.length===1&&Math.hypot(gx-p.x,gz-p.z)<.7){gx=tx;gz=tz}
     }
@@ -2521,10 +2543,23 @@ function los(a,b,dist,ns){
   return !segBlocked(a,b);
 }
 function stepBot(b,dx,dz,sp,dt){
-  const l=Math.hypot(dx,dz)||1;
-  b.g.position.x+=dx/l*sp*dt;b.g.position.z+=dz/l*sp*dt;
-  collide(b.g.position,.45,b.gy||0);
-  b.gy=GY(b.g.position.x,b.g.position.z,b.gy||0);
+  const l=Math.hypot(dx,dz)||1,p=b.g.position,hz=hzList(b);
+  let ux=dx/l,uz=dz/l;
+  if(hz.length){
+    const bad=(vx,vz)=>hzCross(hz,p.x,p.z,p.x+vx*.7,p.z+vz*.7);
+    if(bad(ux,uz)){
+      // lách theo mép vùng nguy hiểm; không lách được thì đứng lại
+      const s0=b.hzS||(b.hzS=Math.random()<.5?1:-1);let ok=false;
+      for(const a of [.8*s0,1.5*s0,-.8*s0,-1.5*s0]){
+        const c=Math.cos(a),sn=Math.sin(a),vx=ux*c-uz*sn,vz=ux*sn+uz*c;
+        if(!bad(vx,vz)){ux=vx;uz=vz;ok=true;b.hzS=Math.sign(a);break}
+      }
+      if(!ok)return;
+    }
+  }
+  p.x+=ux*sp*dt;p.z+=uz*sp*dt;
+  collide(p,.45,b.gy||0);
+  b.gy=GY(p.x,p.z,b.gy||0);
 }
 function botNade(b,tx,tz,types){
   const p=b.g.position;
@@ -2594,7 +2629,7 @@ function updateBot(b,dt,diff){
   }
   const bf=B.planted&&!roundOver?bombFlee(b,dt):false; // đang tránh bom: vẫn nhìn và bắn địch, chỉ không tự đi theo AI thường
   const p=b.g.position,isT=b.team==='T',PF=profFor(b),NOP=()=>{},pro=PF.tier||0;
-  const burning=pro>0&&fireEscape(b,dt);
+  const burning=fireEscape(b,dt);
   // đi bộ (không gây tiếng bước chân) khi còn một mình hoặc biết địch ở gần
   const quiet=pro>=2&&!(B.planted&&!isT)&&(aliveN(b.team)===1||!!(b.call&&performance.now()-b.call.t<3000&&Math.hypot(b.call.x-p.x,b.call.z-p.z)<20));
   const stepB=bf||burning?NOP:stepBot,navS=bf||burning?NOP:quiet?(u,x,z,sp,d,y)=>navStep(u,x,z,Math.min(sp,3),d,y):navStep;
@@ -3086,7 +3121,7 @@ function botHit(t,raw,pen,att,head){if(PV&&PV.co&&t===PV.av){const d=dealDamage(
 function botDown(b,killer,src,head,fk,fl){
   if(PV&&PV.co){if(b===PV.av){b.hp=100;return}if(!PV.host&&!PV.kill){pvSend({t:'bhit',i:b.nid,d:500});b.hp=100;return}}
   skKill(b,killer,head);
-  b.hp=0;if(b.gun)b.gun.visible=false;if(B.holder===b)dropBomb(b.g.position.x,b.g.position.z);try{dropLoot(b)}catch(e){console.error(e)}corpses.push({g:b.g,t:0,v:Math.random()*4|0});if(b.st){b.st.d++;b.st.alive=false}
+  b.hp=0;if(b.gun)b.gun.visible=false;if(B.holder===b)dropBomb(b.g.position.x,b.g.position.z);try{dropLoot(b)}catch(e){console.error(e)}corpses.push({g:b.g,t:0,v:Math.random()*4|0});if(b.st){b.st.d++;b.st.alive=false;b.st.kby=killer===ROS.me[0]?round:-1} // nhớ round mà chính bạn hạ người này
   if(killer){if(!b.st||(isGG()?killer!==b.st:xTm(killer)!==xTm(b.st))){killer.k++;if(head)killer.hs=(killer.hs||0)+1;if(!TR&&killer===ROS.me[0]&&src&&WDEF[src.k])wuse(src.k).k++}botReward(killer,src,!!b.mate)}const as=assistList(b,killer);
   feed(fk||killer,src,b.st,head,as,fl);
   if(b.mate)mates=mates.filter(x=>x!==b);else bots=bots.filter(x=>x!==b);
@@ -3626,7 +3661,7 @@ function topHud(tmm,defR,atkR){
     let h='<div class="zz-hc'+(st.alive?'':' dead')+'" style="--c:'+HCOL[i%5]+'"><div class="zz-hav'+(me&&AVOK?' has':'')+'" title="'+esc(st.nm)+'">'+(me&&AVOK?'':botAv(me?null:st.nm))+'</div><small class="zz-nm">'+esc(me?(CFG.name||'Player'):st.nm)+'</small><div class="zz-hk">'+(isGG()||tdm?'':'💀'.repeat(Math.max(0,Math.min(5,st.k-(st.k0||0)))))+'</div><i class="zz-hhp"><b style="width:'+(mine?hp:st.alive?100:0)+'%"></b></i>';
     if(!mine){const r=rep&&rep.get(st);
       const g=r&&r.gn,t=r&&r.tn,kl=isKiller(st);
-      if(g||t||kl)h+='<div class="zz-gs">'+(g?'<div class="zz-hg">'+(st.alive?'':'<em>✕</em>')+Math.round(r.g)+' in '+r.gn+'</div>':'')+'</div>';
+      if(g||t||kl)h+='<div class="zz-gs">'+(g?'<div class="zz-hg">'+(!st.alive&&st.kby===round?'<em>✕</em>':'')+Math.round(r.g)+' in '+r.gn+'</div>':'')+'</div>';
       if(t)h+='<div class="zz-ht">'+Math.round(r.t)+' in '+r.tn+'</div>';
       else if(kl)h+='<div class="zz-ht zz-void">0</div>';
     }else if(st.alive&&!isGG()&&!tdm){
