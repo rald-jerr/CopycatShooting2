@@ -5264,11 +5264,12 @@ function rayThick(a,o,d){
   return t1>t0?t1-t0:0;
 }
 function wseed(k){let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))%97;return h}
+const RCL_MUL=1.8; // độ giật chung cho mọi súng (1 = như cũ)
 function recoilShot(w){
-  const R=w.pel?{p:.05,y:.01,n:1,i:.02}:RCL[w.cat],i=P.shots||0,sd=wseed(w.k),zk=P.zoom?(isDot(w)?.85:SCOPE_RCL):1,gk=w.k==='aug'?1.6:1; // gk: hệ số giật riêng từng súng
+  const R=w.pel?{p:.05,y:.01,n:1,i:.02}:RCL[w.cat],i=P.shots||0,sd=wseed(w.k),zk=P.zoom?(isDot(w)?.85:SCOPE_RCL):1,gk=w.k==='aug'?1.6:w.k==='ak'?.85:(w.k==='m249'||w.k==='negev')?1.5:1; // gk: hệ số giật riêng từng súng
   P.shots=i+1;P.sprayT=0;
-  P.pp=Math.min(.4,(P.pp||0)+R.p*gk*zk*(i<R.n?1:.5)*(1+.18*Math.sin(i*1.7+sd)));
-  P.py=(P.py||0)+R.y*gk*zk*Math.sin(i*.75+sd)*Math.min(1,i/4+.3);
+  P.pp=Math.min(.4*RCL_MUL,(P.pp||0)+R.p*RCL_MUL*gk*zk*(i<R.n?1:.5)*(1+.18*Math.sin(i*1.7+sd)));
+  P.py=(P.py||0)+R.y*RCL_MUL*gk*zk*Math.sin(i*.75+sd)*Math.min(1,i/4+.3);
   P.inacc=Math.min(.05,(P.inacc||0)+R.i*gk*zk);
 }
 const SCOPE_SPR=.2,SCOPE_RCL=.5,SCOPE_MV=1; // khi scope: độ tản đứng yên còn 20%, giật còn một nửa; phần tản do di chuyển/nhảy KHÔNG được giảm (vừa chạy vừa ngắm = kém chính xác)
