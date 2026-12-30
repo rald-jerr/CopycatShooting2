@@ -1556,7 +1556,7 @@ const WROWS=[
 ['usp','USP-S','CT',0,200,35,.505,.17,12,24,.007,700,{single:1}],
 ['p2000','P2000','CT',0,200,35,.505,.15,13,52,.008,700,{single:1}],
 ['p250','P250','B',0,300,38,.64,.15,13,26,.008,700,{single:1}],
-['dual','Dual Berettas','B',0,300,38,.575,.12,30,120,.012,700,{single:1}],
+['dual','Dual Berettas','B',0,300,38,.575,.12,30,120,.012,700,{}],
 ['five7','Five-SeveN','CT',0,500,32,.9115,.15,20,100,.008,650,{single:1}],
 ['tec9','Tec-9','T',0,500,33,.902,.12,18,90,.01,650,{single:1}],
 ['cz75','CZ75-Auto','B',0,500,31,.776,.1,12,12,.012,650],
@@ -3520,6 +3520,7 @@ function shoot(){
   gunSfx(w.k,w.snd);
   const sp=spreadOf(w)*((w.k==='awp'||w.k==='ssg')&&!P.zoom?.75:1);
   cam.updateMatrixWorld();
+  if(w.k==='dual'){vm.side=vm.side?0:1;const D=vmTip&&vmTip.parent&&vmTip.parent.userData.dual;if(D)vmTip.position.x=D[vm.side].P.position.x}
   if(vmTip){vmTip.rotation.z=Math.random()*6.28;vmTip.scale.setScalar(.8+Math.random()*.6)}
   if(gun.visible&&vmTip&&!['m4s','usp','mp5'].includes(w.k)){const mp=new THREE.Vector3(),md=new THREE.Vector3();vmTip.getWorldPosition(mp);cam.getWorldDirection(md);spark(mp,md,w.pel?6:4,w.cat===3?9:6,.2,5)}
   const tg=walls.concat(...bots.map(b=>b.parts),...mates.map(b=>b.parts)),pel=w.pel||1;
@@ -3583,7 +3584,7 @@ function killReward(n){
 let KIT='',BMB='';
 function reload(silent){const w=wp();if(reloadT<=0&&w.ammo<w.mag&&w.res>0){reloadT=vm.rlD=w.rl*(silent?1.6:1);setZoom(0);
   const snd=(at,a,b,f,q)=>setTimeout(()=>{if(!silent&&reloadT>0&&wp()===w)sfxN(a,b,f,undefined,undefined,q)},w.rl*at*1000); // âm thanh khớp từng bước, đổi súng thì tắt
-  if(w.pel&&w.k!=='mag7'){const n=Math.max(1,Math.min(4,w.mag-w.ammo,w.res));for(let i=0;i<n;i++)snd(.08+(i+1)*.62/n,.04,.3,1700,3)}
+  if(w.pel&&w.k!=='mag7'){const n=Math.max(1,Math.min(w.mag-w.ammo,w.res));for(let i=0;i<n;i++)snd(.08+(i+1)*.62/n,.04,.3,1700,3)}
   else{snd(.14,.05,.3,2200,3);snd(.66,.07,.45,1200,3)}
   snd(.79,.05,.35,3000,5);snd(.87,.06,.45,2400,4)}}
 function hud(){
@@ -4091,12 +4092,12 @@ function vmWeapon(w,bare){
   const bipod=(p,u,y,len)=>{for(const x of [-.028,.028]){bar(p,steel,.008,u,y,u-len,y-.012,.01,x);box(p,dark,.012,u-len-.03,u-len,y-.024,y-.006,x)}box(p,dark,.07,u-.012,u+.012,y-.008,y+.012)};
   // ===== SÚNG NGẮN =====
   const pistol=ox=>{
-    const P=grp(g,ox,0,0);P.userData.ox=ox;const slide=grp(P,0,0,0),mg=grp(P,0,0,0);if(!ud.slide){ud.slide=slide;ud.mag=mg}
+    const P=grp(g,ox,0,0);P.userData.ox=ox;const slide=grp(P,0,0,0),mg=grp(P,0,0,0);if(!ud.slide){ud.slide=slide;ud.mag=mg}if(k==='dual')(ud.dual||(ud.dual=[])).push({P,slide,mg});
     const L={glock:.205,usp:.21,p2000:.195,p250:.185,five7:.235,cz75:.205,deagle:.285,dual:.235}[k]||.21;
     const frame=k==='glock'?dark:k==='p2000'||k==='usp'?rubber:acc,gc=k==='glock'?dark:acc;
     const serr=(wd,u0,y0,y1)=>{for(let i=0;i<5;i++)bar(slide,dark,wd,u0+i*.01,y0,u0+i*.01+.006,y1,.0035)};
     const sights=(y,f)=>{box(slide,dark,.006,(f||L)-.022,(f||L)-.008,y-(k==='five7'||k==='p250'?.012:0),y+.012);box(slide,dark,.022,-.052,-.038,y,y+.012)};
-    const gripPanel=(c,h)=>{
+    const gripPanel=(c,h)=>{if(k==='dual'||k==='cz75')ex(mg,steel,.022,[[-.02,-.02],[.006,-.02],[-.03,-.116],[-.056,-.112]]);
       ex(P,c,.034,[[-.04,-.008],[.028,-.008],[.02,-.022,.012,-.05],[-.006,-.12-(h||0)],[-.058,-.112-(h||0)],[-.028,-.04,-.044,-.02],[-.058,-.006,-.058,-.002]]);
       ex(P,dark,.038,[[-.028,-.035],[.004,-.035],[-.012,-.1-(h||0)],[-.044,-.096-(h||0)]]);
       box(mg,dark,.037,-.064,-.002,-.132-(h||0),-.116-(h||0));box(mg,steel,.024,-.046,-.02,-.118-(h||0),-.07)};
@@ -4125,7 +4126,7 @@ function vmWeapon(w,bare){
       box(slide,body,.04,-.075,.115,-.004,.046);ex(P,acc,.036,[[-.05,0],[.11,0],[.11,-.022],[-.02,-.024]]);
       tb(slide,dark,.022,.115,.235,.022);for(let i=0;i<4;i++)for(let j=0;j<2;j++)pin(slide,hole,.006,.046,.135+i*.025+j*.008,.012+j*.022);
       tb(P,steel,.01,.235,.27,.022);tb(P,steel,.013,.27,.284,.022);sights(.046,.115);pin(slide,steel,.006,.02,.03,.012,.028);
-      ex(mg,dark,.028,[[.112,-.016],[.148,-.016],[.152,-.19],[.116,-.192]]);box(P,acc,.034,.104,.156,-.05,-.004);
+      ex(ud.fm=grp(P,0,0,0),dark,.028,[[.112,-.016],[.148,-.016],[.152,-.19],[.116,-.192]]);box(P,acc,.034,.104,.156,-.05,-.004);
       gripPanel(acc,0);tg();
     }else if(k==='deagle'){ // nòng hình thang rất to
       ex(P,body,.042,[[.09,.002],[.09,.056],[L,.056],[L,.012],[L-.02,-.006]]);box(P,dark,.02,.09,L-.01,.056,.064);for(let i=0;i<7;i++)box(P,dark,.028,.1+i*.024,.11+i*.024,.064,.069);
@@ -4149,7 +4150,7 @@ function vmWeapon(w,bare){
       else if(k==='p250'){ex(slide,body,wd,[[-.052,.002],[L-.01,.002],[L,.012],[L,.03],[L-.03,top+.004],[-.045,top+.004],[-.052,.032]]);ex(P,frame,.033,[[-.03,.002],[L-.006,.002],[L-.02,-.022],[0,-.022]]);box(slide,dark,wd+.002,.035,.075,.022,.04,0)}
       else if(k==='five7'){ex(slide,body,wd,[[-.058,.004],[L,.004],[L,.022],[L-.045,top],[-.046,top],[-.058,.028]]);ex(P,frame,.033,[[-.04,.004],[L-.006,.004],[L-.01,-.014],[.11,-.024],[0,-.024]]);bar(P,dark,.036,.02,-.006,L-.04,-.006,.004)}
       else{ex(slide,body,wd,[[-.052,.008],[L,.008],[L,.03],[L-.008,top],[-.046,top],[-.052,.032]]);box(slide,body,wd-.012,-.04,L-.03,top,top+.004);ex(P,frame,.034,[[-.03,.008],[L-.02,.008],[L-.03,-.022],[0,-.022]]);
-        ex(mg,dark,.026,[[L-.07,-.02],[L-.042,-.02],[L-.028,-.115],[L-.056,-.118]]);box(P,frame,.03,L-.078,L-.034,-.034,-.02)} // CZ: băng phụ phía trước
+        ex(ud.fm=grp(P,0,0,0),dark,.026,[[L-.07,-.02],[L-.042,-.02],[L-.028,-.115],[L-.056,-.118]]);box(P,frame,.03,L-.078,L-.034,-.034,-.02)} // CZ: băng phụ phía trước
       serr(wd+.003,-.043,.012,top-.004);sights(top+(k==='p250'?.004:0),L);tb(P,steel,.009,L-.002,L+.008,.024);tb(P,hole,.0055,L+.007,L+.01,.024);
       box(slide,hole,.004,.028,.07,.028,.038,wd/2);pin(P,dark,.005,wd+.008,.015,-.008);
       gripPanel(gc,k==='five7'?.012:0);tg();
@@ -4479,7 +4480,7 @@ function vmUpdate(dt){
   let x=.22+vm.sx+Math.sin(vm.bob)*.012*mv,y=-.2+vm.sy+Math.abs(Math.cos(vm.bob))*.014*mv+Math.sin(vm.t*1.7)*.0025-vm.air*.03-dE*.4+vm.rec*.008,z=-.5+vm.rec*.055;
   let rx=vm.rec*.075+dE*1,ry=0,rz=vm.roll;
   const shells=!!(w&&w.pel&&w.k!=='mag7'); // shotgun ống: nhét từng viên
-  const SPR={tec9:[-.05,.05,.02,.12,.3,.45],cz75:[-.04,.07,-.02,.28,.2,-.3],r8:[-.09,.06,.02,.75,.25,-.75]}[w&&w.k];
+  const SPR={tec9:[-.05,.05,.02,.12,.3,.45],cz75:[-.04,.07,-.02,.28,.2,-.3],r8:[-.09,.06,.02,.75,.25,-.75],dual:[0,.07,-.02,.42,0,0]}[w&&w.k];
   if(rp>0&&SPR){const e=rlSeg(rp,0,.14)-rlSeg(rp,.86,1),f=rp>.84&&rp<.94?Math.sin((rp-.84)/.1*Math.PI):0;
     x+=SPR[0]*e;y+=SPR[1]*e;z+=SPR[2]*e;rx+=SPR[3]*e-f*.06;ry+=SPR[4]*e;rz+=SPR[5]*e+(w.k==='r8'?f*.35:0)}
   else if(rp>0){const tl=rlSeg(rp,0,.12)-rlSeg(rp,.9,1),ck=rlSeg(rp,.7,.78)-rlSeg(rp,.9,.98),bump=(a,d)=>rp>a&&rp<a+d?Math.sin((rp-a)/d*Math.PI):0;
@@ -4509,6 +4510,7 @@ function vmUpdate(dt){
   }
   if(vm.sw>0){vm.sw-=dt;const u=Math.min(1,(1-vm.sw/.4)*2);y-=u*.5;rx-=u*.6;if(vm.sw<=0)swapDone()}
   if(mv&&spd>3.5){const a=vm.bob*2,j=Math.pow(Math.abs(Math.sin(a/2)),6);y-=j*.014*mv;rx+=j*.018*mv;rz+=Math.sin(a/2)*.012*mv}
+  if(ud.dual){z-=vm.rec*.045;rx-=vm.rec*.06}
   gun.position.set(x+CFG.vm.x,y+CFG.vm.y,z+CFG.vm.z);gun.rotation.set(rx,ry,rz);gun.scale.set(1,1,1);
   const rl=rp>0?rlSetup(m,ud):ud.rl;
   if(ud.mag){const m0=ud.mag0;let f=0,vis=true;if(rp>0&&!shells){f=rlSeg(rp,.13,.3)-rlSeg(rp,.53,.66);vis=!(rp>.36&&rp<.5)}ud.mag.position.set(m0.x,m0.y-f*.22,m0.z);ud.mag.visible=vis}
@@ -4525,7 +4527,7 @@ function vmUpdate(dt){
     const h0=ud.hL0||new THREE.Vector3(),H=[h0.x,h0.y,h0.z],add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z],C=rl.chg,out=add(H,-.1,-.34,.14);
     const pull=rlSeg(rp,.78,.855)-rlSeg(rp,.87,.895); // kéo ra sau rồi thả
     let K;
-    if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(4,w.mag-w.ammo,w.res)),d=.62/n;
+    if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(w.mag-w.ammo,w.res)),d=.62/n;
       K=[[0,H]];for(let i=0;i<n;i++){const t=.08+i*d;K.push([t+d*.45,out],[t+d*.82,add(port,0,-.035,0)],[t+d,port])}
       K.push([.78,C],[.855,add(C,0,0,.09)],[.9,C],[1,H]);
       const q=rlPath(K,rp),i=Math.floor((rp-.08)/d),u=(rp-.08)/d-i;
@@ -4539,6 +4541,7 @@ function vmUpdate(dt){
     if(ud.ch)ud.ch.position.z=ud.ch0.z+pull*.065;
   }
   if(ud.sl)ud.sl.visible=false;
+  if(ud.fm){ud.fm.position.set(0,0,0);ud.fm.visible=true}
   if(SPR&&rp>0){
     const h0=ud.hL0||new THREE.Vector3(),H=[h0.x,h0.y,h0.z],A=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z],C=rl.chg,out=A(H,-.1,-.34,.14);
     let q;
@@ -4547,18 +4550,22 @@ function vmUpdate(dt){
       q=rlPath([[0,H],[.16,cy],[.24,A(cy,0,.02,.07)],[.3,A(cy,0,0,.02)],[.42,out],[.58,A(cy,-.02,0,-.09)],[.68,A(cy,0,0,-.04)],[.76,A(cy,0,-.04,0)],[.86,A(cy,-.04,0,0)],[1,H]],rp);
       if(rp>.24&&rp<.4){const d=(rp-.24)/.16;ud.sl.visible=true;ud.sl.position.set(-.02,.012-d*d*.35,.02-d*.05)} // vỏ đạn rơi
       if(rp>.45&&rp<.7){ud.sl.visible=true;ud.sl.position.set(q[0]+.03,q[1]+.01,q[2]+.035)}}
-    else if(w.k==='tec9'){
-      q=rlPath([[0,H],[.14,rl.mag],[.28,A(rl.mag,0,-.22,0)],[.4,out],[.52,A(rl.mag,0,-.2,.02)],[.64,rl.mag],[.69,A(rl.mag,0,-.02,0)],[.76,C],[.84,A(C,-.01,0,-.09)],[.9,C],[1,H]],rp);
-      const d=rlSeg(rp,.15,.29)-rlSeg(rp,.51,.64),m0=ud.mag0;ud.mag.position.set(m0.x,m0.y-d*.25,m0.z);ud.mag.visible=!(rp>.33&&rp<.47);
+    else if(ud.fm){ // chỉ thay 1 băng: Tec-9 băng phía trước, CZ75 băng trong tay cầm
+      const tec=w.k==='tec9',mid=tec?[0,-.19,.134]:[0,-.12,-.045],low=A(mid,0,-.23,tec?0:-.07),d=rlSeg(rp,.15,.3)-rlSeg(rp,.52,.66),vis=!(rp>.33&&rp<.48),mag=tec?ud.fm:ud.mag;
+      mag.position.set(0,-d*.25,tec?0:-d*.07);mag.visible=vis;
+      if(tec){ud.mag.position.copy(ud.mag0);ud.mag.visible=true}
+      q=rlPath([[0,H],[.15,mid],[.3,low],[.42,out],[.52,low],[.66,mid],[.71,A(mid,0,-.025,0)],[.78,C],[.84,A(C,0,0,-.08)],[.9,C],[1,H]],rp);
       if(ud.slide)ud.slide.position.z=ud.slide0.z+(rlSeg(rp,.76,.84)-rlSeg(rp,.86,.9))*.05}
-    else{ // CZ75: rút băng phụ phía trước, lắp vào tay cầm
-      const m0=ud.mag0,O=rlPath([[0,[0,0,0]],[.18,[0,0,0]],[.34,[-.03,-.14,0]],[.5,[-.02,-.19,-.17]],[.66,[0,-.01,-.17]],[1,[0,-.01,-.17]]],rp),front=rl.mag;
-      if(rp<.88){ud.mag.position.set(m0.x+O[0],m0.y+O[1],m0.z+O[2]);ud.mag.visible=rp<.66}else{ud.mag.position.copy(m0);ud.mag.visible=true}
-      q=rp<.18?rlPath([[0,H],[1,front]],rp/.18):rp<.66?A(front,O[0],O[1],O[2]):rlPath([[0,A(front,0,-.01,-.17)],[.25,C],[.5,A(C,0,0,.07)],[.65,C],[1,H]],(rp-.66)/.34);
-      if(ud.slide)ud.slide.position.z=ud.slide0.z+(rlSeg(rp,.74,.83)-rlSeg(rp,.85,.89))*.05}
+    else q=H;
     if(ud.hL){ud.hL.position.set(q[0],q[1],q[2]);ud.hL.visible=true}
   }
-  if(shells&&rp>.08&&rp<.7)gun.position.y+=Math.abs(Math.sin(rp*Math.PI*9))*.008;
+  if(ud.dual)ud.dual.forEach((g,i)=>{
+    const sign=Math.sign(g.P.position.x),shot=(vm.side||0)===i?Math.min(1,vm.rec):0,e=rlSeg(rp,0,.14)-rlSeg(rp,.86,1);
+    const out=rlSeg(rp,.14,.36),back=rlSeg(rp,.5,.7),d=rp<.45?out*out:1-back;
+    g.P.position.z=shot*.05;g.P.rotation.set(shot*.22,0,sign*.4*e);
+    g.mg.position.set(0,-d*.3,-d*.08);g.mg.visible=!(rp>.36&&rp<.5);
+    const empty=w&&w.ammo===0&&rp<.82;g.slide.position.z=(empty?1:shot)*.045});
+  if(shells&&rp>.08&&rp<.7){const n=Math.max(1,Math.min(w.mag-w.ammo,w.res));gun.position.y+=Math.sin((rp-.08)/(.7-.08)*n%1*Math.PI)*.008}
   const dfn=B.defuser==='me'&&B.prog>0&&!dead&&!roundOver;
   if(dfn){if(!vm.dm||vm.dm.parent!==gun){vm.dm=vmDefuse();gun.add(vm.dm)}if(m)m.visible=false;gun.position.set(CFG.vm.x,CFG.vm.y-.14,CFG.vm.z-.32);gun.rotation.set(0,0,0);
     const c=(B.prog%1.25)/1.25,p=ease(cl(c/.75,0,1))*(1-ease(cl((c-.8)/.2,0,1)));
