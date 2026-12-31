@@ -2029,7 +2029,25 @@ const pist=()=>mk(side==='T'?'glock':'usp');
 const NOGUN={k:'none',n:'—',ph:'B',cat:0,price:0,dmg:0,pen:0,rof:1,mag:0,res:0,ammo:0,spr:0,kv:0,kick:0,snd:0,v:250,rl:1};
 const wp=()=>P.slots[P.cur]||NOGUN;
 P.slots=[pist(),null];P.ng=newNades();P.nm=false;P.kf=false;P.c4=false;P.helm=false;P.sel='he';
-function swap(){if(P.nm||P.kf||P.c4){P.nm=false;P.kf=false;P.c4=false;gunLook();hud();return}const o=1-P.cur;if(P.slots[o]){P.cur=o;reloadT=0;hud();renderShop()}}
+// ---- Chuyển nhanh: last = món vừa cầm trước đó, next = súng chính → súng lục → dao ----
+const heldId=()=>P.kf?(P.tzH?'taser':'knife'):P.c4?'c4':P.nm?'nade':'g'+P.cur;
+function trackHeld(){const h=heldId();if(h!==P.held){P.prevHeld=P.held;P.held=h}}
+function canHold(h){
+  if(h==='knife')return true;
+  if(h==='taser')return !!P.tz;
+  if(h==='c4')return side==='T'&&B.holder==='me'&&!B.planted;
+  if(h==='nade')return NORD.some(k=>P.ng[k]>0);
+  return !!P.slots[+h[1]];
+}
+function holdId(h){
+  if(h==='nade'){selNade(P.ng[P.sel]>0?P.sel:NORD.find(k=>P.ng[k]>0));return}
+  P.kf=h==='knife'||h==='taser';P.tzH=h==='taser';P.c4=h==='c4';P.nm=false;
+  if(h[0]==='g')P.cur=+h[1];
+  reloadT=0;gunLook();hud();renderShop();
+}
+const nextId=()=>{const o=['g1','g0','knife'],i=o.indexOf(heldId());for(let n=1;n<=o.length;n++){const h=o[(i+n)%o.length];if(canHold(h))return h}};
+function swapNext(){const h=nextId();if(h&&h!==heldId())holdId(h)}
+function swapLast(){const h=P.prevHeld;if(h&&h!==heldId()&&canHold(h))holdId(h);else swapNext()}
 const NORD=['fl','sm','he','mo','dc'];
 function shopList(c){
   if(c===0)return [{id:'armor',n:'Kevlar Vest',price:650,ok:P.armor<100,own:P.armor>=100,ref:P.armor>=100&&logHas('armor')},{id:'helm',n:'Kevlar + Helmet',price:P.armor>=100?350:1000,ok:!(P.armor>=100&&P.helm),own:P.armor>=100&&P.helm,ref:P.armor>=100&&P.helm&&logHas('helm')}].concat(side==='CT'||TR?[{id:'kit',n:'Defuse Kit',price:400,ok:!P.kit,own:P.kit,ref:P.kit&&logHas('kit')}]:[]).concat([{id:'taser',n:'Zeus x27 Taser',price:200,ok:!P.tz,own:!!P.tz,ref:!!P.tz&&logHas('taser')}]);
@@ -5425,6 +5443,7 @@ const knifeModel=()=>KMOD.find(m=>SV&&SV.eq&&SV.eq[m])||'knife';
 function gunLook(){
   if(!P.kf)P.tzH=false;
   if(!P.kf&&!P.nm&&!P.c4&&!P.slots[P.cur]){if(P.slots[1-P.cur])P.cur=1-P.cur;else P.kf=true}
+  trackHeld();
   if(P.zoom&&(P.kf||P.nm||P.c4||!canScope(wp())))setZoom(0);knifeM.visible=!!P.kf;gun.visible=!P.kf&&(!P.zoom||isDot(wp()));knifeM.userData.sl.color.set(side==='T'?0x7a6a4f:0x2b3a55);
   const km0=P.tzH?'taser':knifeModel(),ks=skinFor(km0),ku=knifeM.userData;for(const m in ku.mods)ku.mods[m].visible=m===km0;if(ku.bl){ku.eg.color.set(ks?ks.c:0xcfd6dd).lerp(new THREE.Color(0xffffff),.4);ku.eg.emissive.copy(ku.eg.color).multiplyScalar(.1);ku.bl.color.set(ks?ks.c:0xcfd6dd);ku.hd.color.set(ks?ks.a:0x23252a);const g0=skinFor('gloves');ku.gl.color.set(g0?g0.c:0x1d1d20);wearMat(ku.cf,g0,g0?g0.a:0x14151a);wearMat(ku.bl,ks,ks?ks.c:0xcfd6dd);wearMat(ku.hd,ks,ks?ks.a:0x23252a);wearMat(ku.gl,g0,g0?g0.c:0x1d1d20);if(km0==='bayonet'&&!ks){const t=dopplerP1();for(const mt of [ku.bl]){mt.map=t;mt.color.set(0xffffff);mt.needsUpdate=true}}fxKnife(ks,g0)}
   const w=wp(),sk=wSkin(w),gs=skinFor('gloves'),key=P.kf?'kf':P.c4?'c4'+side:(P.nm?'n'+P.sel+side:w.k+'|'+(typeof stkSig==='function'?stkSig(w):'')+'|'+(sk?sk.key+'@'+sk.fl:'')+side)+'|'+(gs?gs.key+'@'+gs.fl:'');
@@ -6110,7 +6129,7 @@ const ACT={
   hand:()=>swapHand(),
   reload:()=>{if(!P.nm&&!P.kf)reload()},sreload:()=>{if(!P.nm&&!P.kf&&!P.c4)reload(true)},knife:()=>selKnife(),taser:()=>selTaser(),drop:()=>dropHeld(),c4:()=>selC4(),inspect:()=>{if(!dead&&reloadT<=0&&!(vm.thr>0))if(vm.insp>0)vm.inspC=true;else{vm.insp=.001;vm.inspC=false;vm.inspW=1}},stab:()=>{if(P.kf&&cd<=0&&frz<=0&&wlk<=0){if(P.tzH)taserHit();else knifeHit(true)}},alt:()=>{if(!P.kf&&!P.nm&&!dead){const w=wp();if(canScope(w)&&!isDot(w)&&reloadT<=0&&!(w.k==='awp'&&w.cyc>0))setZoom(((P.zoom||0)+1)%zoomLevels(w).length)}},use:()=>tryPickup(),cyc:()=>selNade(null),he:()=>selNade('he'),fl:()=>selNade('fl'),sm:()=>selNade('sm'),mo:()=>selNade('mo'),dc:()=>selNade('dc'),
   buy:()=>{if(canBuy()){shopOpen=!shopOpen;shopCat=null;if(shopOpen){vcx=innerWidth*.35;vcy=innerHeight*.45}renderShop()}},
-  prim:()=>pick(1),pist:()=>pick(0),last:()=>swap(),next:()=>swap(),
+  prim:()=>pick(1),pist:()=>pick(0),last:()=>swapLast(),next:()=>swapNext(),
   ping:()=>wheelStart(),radio:()=>radioMenu(),
   menu:()=>menuKey(),pause:()=>pauseGame(),chatall:()=>openChat(false),chatteam:()=>openChat(true)
 };
