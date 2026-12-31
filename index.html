@@ -5487,7 +5487,6 @@ function setZoom(l){
   $('scope').style.display=P.zoom&&!isDot(w)?'block':'none';$('scope').classList.toggle('lite',!!(w&&w.cat!==3));
   $('cross').style.display=P.zoom?'none':'';if(!P.zoom){scBlur=0;$('scope').style.setProperty('--cb','0px')}
   gun.visible=!P.kf&&(!P.zoom||isDot(w));
-  if(w&&w.cat===3&&cam.fov!==zt){cam.fov=zt;cam.updateProjectionMatrix()} // súng ngắm: zoom vào/ra ngay, không trượt FOV
 }
 // ---- Đồ rơi từ người đã chết (nhặt bằng phím Dùng) ----
 let drops=[];
@@ -5969,7 +5968,7 @@ $('gs').addEventListener('click',()=>openSet('gen'));
 function pick(i){if(!P.slots[i])return;P.nm=false;P.kf=false;P.c4=false;P.cur=i;reloadT=0;gunLook();hud();renderShop()}
 const ACT={
   hand:()=>swapHand(),
-  reload:()=>{if(!P.nm&&!P.kf)reload()},sreload:()=>{if(!P.nm&&!P.kf&&!P.c4)reload(true)},knife:()=>selKnife(),taser:()=>selTaser(),drop:()=>dropHeld(),c4:()=>selC4(),inspect:()=>{if(!dead&&reloadT<=0&&!(vm.thr>0))if(vm.insp>0)vm.inspC=true;else{vm.insp=.001;vm.inspC=false;vm.inspW=1}},stab:()=>{if(P.kf&&cd<=0&&frz<=0&&wlk<=0){if(P.tzH)taserHit();else knifeHit(true)}},alt:()=>{if(!P.kf&&!P.nm&&!dead){const w=wp();if(canScope(w)&&!isDot(w)&&reloadT<=0)setZoom(((P.zoom||0)+1)%zoomLevels(w).length)}},use:()=>tryPickup(),cyc:()=>selNade(null),he:()=>selNade('he'),fl:()=>selNade('fl'),sm:()=>selNade('sm'),mo:()=>selNade('mo'),dc:()=>selNade('dc'),
+  reload:()=>{if(!P.nm&&!P.kf)reload()},sreload:()=>{if(!P.nm&&!P.kf&&!P.c4)reload(true)},knife:()=>selKnife(),taser:()=>selTaser(),drop:()=>dropHeld(),c4:()=>selC4(),inspect:()=>{if(!dead&&reloadT<=0&&!(vm.thr>0))if(vm.insp>0)vm.inspC=true;else{vm.insp=.001;vm.inspC=false;vm.inspW=1}},stab:()=>{if(P.kf&&cd<=0&&frz<=0&&wlk<=0){if(P.tzH)taserHit();else knifeHit(true)}},alt:()=>{if(!P.kf&&!P.nm&&!dead){const w=wp();if(canScope(w)&&!isDot(w)&&reloadT<=0&&!(w.k==='awp'&&w.cyc>0))setZoom(((P.zoom||0)+1)%zoomLevels(w).length)}},use:()=>tryPickup(),cyc:()=>selNade(null),he:()=>selNade('he'),fl:()=>selNade('fl'),sm:()=>selNade('sm'),mo:()=>selNade('mo'),dc:()=>selNade('dc'),
   buy:()=>{if(canBuy()){shopOpen=!shopOpen;shopCat=null;if(shopOpen){vcx=innerWidth*.35;vcy=innerHeight*.45}renderShop()}},
   prim:()=>pick(1),pist:()=>pick(0),last:()=>swap(),next:()=>swap(),
   ping:()=>wheelStart(),radio:()=>radioMenu(),
