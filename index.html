@@ -1684,7 +1684,7 @@ function sfxN(d,v,fc,x,z,q){
 // ---- State ----
 const P={x:0,z:26,y:0,gy:0,vy:0,hp:100,armor:0,money:800,slots:null,cur:0};
 let yaw=0,pitch=0,cd=0,reloadT=0,kick=0,firing=false,running=false,dead=false,usedLock=false,locked=false,noLock=false,lockTm=0,hinted=false,fsNext=false,mxp=innerWidth/2,myp=innerHeight/2;
-let round=0,bots=[],kills=0,wins=0,losses=0,buyT=0,frz=0;
+let round=0,bots=[],kills=0,wins=0,losses=0,buyT=0,frz=0,wlk=0; // wlk: số giây đầu round chỉ được di chuyển
 // ---- Vũ khí: ph = phe (T/CT/B chung), cat = nhóm, dmg = sát thương gốc, pen = xuyên giáp, kv = tiền thưởng hạ địch ----
 let side='T';
 const CATS=['Equipment','Pistols','Shotguns/SMGs/LMGs','ARs/Snipers','Grenades'];
@@ -2586,7 +2586,7 @@ function stepBot(b,dx,dz,sp,dt){
   collide(p,.45,b.gy||0);
   b.gy=GY(p.x,p.z,b.gy||0);
 }
-function botNade(b,tx,tz,types){
+function botNade(b,tx,tz,types){if(wlk>0)return false;
   const p=b.g.position;
   if(!b.ut||!types.includes(b.ut)||b.cdN>0)return false;
   const dx=tx-p.x,dz=tz-p.z,dist=Math.hypot(dx,dz);
@@ -2646,7 +2646,7 @@ function awpIntel(team){
   return I;
 }
 // ném cầu vồng loại k tới (tx,tz), tới đích ở độ cao h sau T giây
-function awpLob(b,k,tx,tz,h){
+function awpLob(b,k,tx,tz,h){if(wlk>0)return false;
   const i=b.lo.nd.indexOf(k),p=b.g.position,y0=(b.gy||0)+1.5,d=Math.hypot(tx-p.x,tz-p.z);
   if(i<0||d<8||d>40)return false;
   const run=k==='sm'?(d-2)/d:1,end=GY(tx,tz,b.gy||0)+h;
@@ -2763,11 +2763,11 @@ function updateBot(b,dt,diff){
     const mvSp=bf==='run'?3.4:dt>0?Math.hypot(p.x-x0,p.z-z0)/dt:0;
     b.cd-=dt;
     if(!sv&&holdsAwp(tg))awpUtil(b);
-    if(b.ut&&b.ut!=='sm'&&b.cdN<=0&&dist>9&&dist<26&&b.alert>.6){
+    if(wlk<=0&&b.ut&&b.ut!=='sm'&&b.cdN<=0&&dist>9&&dist<26&&b.alert>.6){
       const v=Math.min(18,Math.sqrt(18*dist))*.72;
       launch(b.ut,new V3(p.x,p.y+1.5,p.z),new V3(dx/dist*v,v,dz/dist*v),b.team,b.st);if(b.lo&&b.lo.nd){b.lo.nd.shift();b.ut=b.lo.nd[0]||null}else b.ut=null;b.cdN=5;
     }
-    if(b.alert>PF.react+(b.rx||0)&&b.cd<=0&&(!sv||dist<30)&&angDiff(Math.atan2(dx,dz),b.yw)<.4){ // chỉ bắn khi đã quay về phía địch
+    if(wlk<=0&&b.alert>PF.react+(b.rx||0)&&b.cd<=0&&(!sv||dist<30)&&angDiff(Math.atan2(dx,dz),b.yw)<.4){ // chỉ bắn khi đã quay về phía địch
       b.cd=Math.max(b.w?b.w.rof:.1,(PF.ivl+Math.random()*PF.rnd)*.7); // không bao giờ bắn nhanh hơn tốc bắn thật của súng
       // súng liên thanh: bot sấy cả loạt đúng tốc bắn (gần thì dài, xa thì ngắn) rồi mới nghỉ
       let sprK=1;
@@ -3086,7 +3086,7 @@ function preaim(b,x0,z0,dt){
   if(b.pa)b.g.rotation.y=Math.atan2(b.pa.x-p.x,b.pa.z-p.z);
 }
 // Ném đúng loại lựu đạn theo tình huống; không ném chồng khói, không ném vào chỗ đồng đội đang đứng
-function proNade(b,tx,tz,types){
+function proNade(b,tx,tz,types){if(wlk>0)return false;
   const nd=b.lo&&b.lo.nd;if(!nd||b.cdN>0)return false;
   const near=(o,r)=>Math.hypot(o.x-tx,o.z-tz)<r;
   if(bots.concat(mates).some(u=>u!==b&&u.team===b.team&&u.hp>0&&near(u.g.position,5))||(b.mate&&!dead&&near(P,5)))return false;
@@ -3700,7 +3700,8 @@ function worldTick(dt,diff){
   if(SB){sbTick(dt,diff);return}
   if(TR){trTick(dt);return}
   if(buyT>0){const o=Math.ceil(buyT);buyT-=dt;if(Math.ceil(buyT)!==o||buyT<=0)renderShop()}
-  if(frz>0){frz-=dt;if(frz>0)return;roundGo()}
+  if(wlk>0)wlk-=dt;
+  if(frz>0){frz-=dt;if(frz>0)return;roundGo();wlk=5}
   if(roundOver){if(B.blew)bots.concat(mates).forEach(b=>{if(b.hp>0){animBot(b,dt);runOn(b,dt)}});return}
   if(KR.on){knifeTick(dt);return}
   bots.concat(mates).forEach(b=>{try{updateBot(b,dt,diff)}catch(e){console.error(e)}});
@@ -3862,7 +3863,7 @@ function startRound(){
   B.holder=side==='T'?'me':bots[0];
   P.hp=100;reloadT=0;clearUtil();gunLook();
 
-  buyT=20;frz=15;shopCat=null;shopOpen=false;if(bought.length)prevBought=bought;bought=[];buyLog=[];P.slots.forEach(s=>s&&(s.res=WDEF[s.k].res,s.ammo=s.mag));renderShop();
+  buyT=20;frz=15;wlk=0;shopCat=null;shopOpen=false;if(bought.length)prevBought=bought;bought=[];buyLog=[];P.slots.forEach(s=>s&&(s.res=WDEF[s.k].res,s.ammo=s.mag));renderShop();
   showMsg((note?note+' · ':'')+(side==='T'?'You have the bomb — plant at site A or B':'Defend the bombsites — stop the attackers'),2600);note='';
   hud();bombHud();
 }
@@ -4872,7 +4873,7 @@ function vmUpdate(dt){
   const w=P.nm||P.kf||P.c4?null:wp();
   let rp=0;if(w&&reloadT>0)rp=cl(1-reloadT/(vm.rlD||w.rl),0,1);
   if(firing||reloadT>0||vm.thr>0||dead)vm.insp=0;
-  if(P.nm&&!dead&&frz<=0&&vm.thr<=0){
+  if(P.nm&&!dead&&frz<=0&&wlk<=0&&vm.thr<=0){
     const f=hold('fire'),a=hold('lob'),m=hold('midt');
     if(f||a||m){const md=m||(f&&a)?'mid':f?'far':'lob';vm.mode=(vm.mode==='mid'||md==='mid')?'mid':md;vm.prime=Math.min(1,vm.prime+dt/.25);vm.insp=0}
     else if(vm.prime>0){throwP(vm.mode);vm.prime=0;vm.mode=''}
@@ -5127,7 +5128,7 @@ function launch(t,p,v,own,who){
   gren.push({m,v,type:t,t:{he:1.6,fl:2,sm:10,mo:10,dc:2}[t],own,who});
 }
 function throwP(mode){
-  if(frz>0||!P.nm)return;
+  if(frz>0||wlk>0||!P.nm)return;
   const t=P.sel;if(!(P.ng[t]>0))return;
   P.ng[t]--;firing=false;cd=.4;
   const M={far:[28,.22],mid:[17.5,.34],lob:[9.5,.55]}[mode||'far'],cp=Math.cos(pitch);
@@ -5773,7 +5774,7 @@ $('gs').addEventListener('click',()=>openSet('gen'));
 function pick(i){if(!P.slots[i])return;P.nm=false;P.kf=false;P.c4=false;P.cur=i;reloadT=0;gunLook();hud();renderShop()}
 const ACT={
   hand:()=>swapHand(),
-  reload:()=>{if(!P.nm&&!P.kf)reload()},sreload:()=>{if(!P.nm&&!P.kf&&!P.c4)reload(true)},knife:()=>selKnife(),taser:()=>selTaser(),drop:()=>dropHeld(),c4:()=>selC4(),inspect:()=>{if(!dead&&reloadT<=0&&!(vm.thr>0))if(vm.insp>0)vm.inspC=true;else{vm.insp=.001;vm.inspC=false;vm.inspW=1}},stab:()=>{if(P.kf&&cd<=0&&frz<=0){if(P.tzH)taserHit();else knifeHit(true)}},alt:()=>{if(!P.kf&&!P.nm&&!dead){const w=wp();if(canScope(w)&&!isDot(w)&&reloadT<=0)setZoom(((P.zoom||0)+1)%zoomLevels(w).length)}},use:()=>tryPickup(),cyc:()=>selNade(null),he:()=>selNade('he'),fl:()=>selNade('fl'),sm:()=>selNade('sm'),mo:()=>selNade('mo'),dc:()=>selNade('dc'),
+  reload:()=>{if(!P.nm&&!P.kf)reload()},sreload:()=>{if(!P.nm&&!P.kf&&!P.c4)reload(true)},knife:()=>selKnife(),taser:()=>selTaser(),drop:()=>dropHeld(),c4:()=>selC4(),inspect:()=>{if(!dead&&reloadT<=0&&!(vm.thr>0))if(vm.insp>0)vm.inspC=true;else{vm.insp=.001;vm.inspC=false;vm.inspW=1}},stab:()=>{if(P.kf&&cd<=0&&frz<=0&&wlk<=0){if(P.tzH)taserHit();else knifeHit(true)}},alt:()=>{if(!P.kf&&!P.nm&&!dead){const w=wp();if(canScope(w)&&!isDot(w)&&reloadT<=0)setZoom(((P.zoom||0)+1)%zoomLevels(w).length)}},use:()=>tryPickup(),cyc:()=>selNade(null),he:()=>selNade('he'),fl:()=>selNade('fl'),sm:()=>selNade('sm'),mo:()=>selNade('mo'),dc:()=>selNade('dc'),
   buy:()=>{if(canBuy()){shopOpen=!shopOpen;shopCat=null;if(shopOpen){vcx=innerWidth*.35;vcy=innerHeight*.45}renderShop()}},
   prim:()=>pick(1),pist:()=>pick(0),last:()=>swap(),next:()=>swap(),
   menu:()=>menuKey(),pause:()=>pauseGame(),chatall:()=>openChat(false),chatteam:()=>openChat(true)
@@ -5944,7 +5945,7 @@ function update(dt){
   if(reloadT>0){reloadT-=dt;if(reloadT<=0){const w=wp(),n=Math.min(w.mag,w.res);w.res-=n;w.ammo=n;hud()}}
   if(P.tzT>0){const o=Math.ceil(P.tzT);P.tzT=Math.max(0,P.tzT-dt);if(Math.ceil(P.tzT)!==o)hud()}
   holdAim();
-  if(firing&&cd<=0&&!busy&&frz<=0){if(P.kf){if(P.tzH)taserHit();else knifeHit(false)}else if(P.nm||P.c4){}else if(wp().ammo>0&&reloadT<=0&&!(wp().cyc>0))shoot()}
+  if(firing&&cd<=0&&!busy&&frz<=0&&wlk<=0){if(P.kf){if(P.tzH)taserHit();else knifeHit(false)}else if(P.nm||P.c4){}else if(wp().ammo>0&&reloadT<=0&&!(wp().cyc>0))shoot()}
   const diff=diffLvl();
   if(PV&&PV.on)pvTick(dt);else worldTick(dt,diff);
   const dm=$('dmg');dm.style.opacity=Math.max(0,dm.style.opacity-dt*1.5);
@@ -8194,7 +8195,7 @@ b.onclick=()=>{TRY={wk:x.w,key,fl};closeInsp();mgScr=false;showTS();hideTS();trN
 let PLAN={},ATK=null;
 const leaderOf=list=>list.find(u=>u.hp>0&&u.st&&styleOf(u.st.nm).igl)||null;
 function orderNade(u,pt,types){if(u&&pt&&u.lo&&u.lo.nd&&u.lo.nd.some(k=>types.includes(k)))u.cn={x:pt.x,z:pt.z,types,until:performance.now()+9000}}
-function lineupSmoke(b,tx,tz){ // ném vòng cầu qua vật cản (lineup); lực ném không vượt quá người chơi
+function lineupSmoke(b,tx,tz){if(wlk>0)return false; // ném vòng cầu qua vật cản (lineup); lực ném không vượt quá người chơi
   const i=b.lo&&b.lo.nd?b.lo.nd.indexOf('sm'):-1;if(i<0||b.cdN>0)return false;
   if(smokes.some(m=>Math.hypot(m.x-tx,m.z-tz)<5)||gren.some(g=>g.type==='sm'&&g.to&&Math.hypot(g.to.x-tx,g.to.z-tz)<5))return false;
   const p=b.g.position,y0=(b.gy||0)+1.5,d=Math.hypot(tx-p.x,tz-p.z);if(d<8||d>40)return false;
