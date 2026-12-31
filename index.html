@@ -5340,7 +5340,7 @@ function vmUpdate(dt){
   if(rp>0&&w.pel&&w.k!=='mag7'){const n=vm.shN||1,T=SH_IN+n*SH_EACH+SH_OUT,t=rp*T,e=SH_IN+n*SH_EACH; // đổi giờ thật sang mốc hoạt ảnh để viên nào cũng đều
     rp=t<SH_IN?t/SH_IN*.08:t<e?.08+(t-SH_IN)/(e-SH_IN)*.62:.7+(t-e)/SH_OUT*.3}
   if(firing||reloadT>0||vm.thr>0||dead)vm.insp=0;
-  if(P.nm&&!dead&&frz<=0&&wlk<=0&&vm.thr<=0){
+  if(P.nm&&!dead&&!shopOpen&&frz<=0&&wlk<=0&&vm.thr<=0){
     const f=hold('fire'),a=hold('lob'),m=hold('midt');
     if(f||a||m){const md=m||(f&&a)?'mid':f?'far':'lob';vm.mode=(vm.mode==='mid'||md==='mid')?'mid':md;vm.prime=Math.min(1,vm.prime+dt/.25);vm.insp=0}
     else if(vm.prime>0){throwP(vm.mode);vm.prime=0;vm.mode=''}
@@ -6301,8 +6301,8 @@ function press(c){
   keys[c]=true;
   if(!running){if(bind.pause.includes(c)&&isPaused())$('go').click();return}
   if(dead&&c==='Mouse0'){if(P.hp<=0){const t=specTargets();if(t.length){const i=specB?t.indexOf(specB):-1;specI=(i+1)%t.length;specB=t[specI]}}return}
-  if(c==='Mouse2'&&shopOpen&&buyT>0){if(locked)menuClick(document.elementFromPoint(vcx,vcy),true);return}
-  if(c==='Mouse0'&&shopOpen&&buyT>0){if(locked)menuClick(document.elementFromPoint(vcx,vcy));return}
+  if(c==='Mouse2'&&shopOpen&&buyT>0){keys[c]=false;if(locked)menuClick(document.elementFromPoint(vcx,vcy),true);return}
+  if(c==='Mouse0'&&shopOpen&&buyT>0){keys[c]=false;if(locked)menuClick(document.elementFromPoint(vcx,vcy));return}
   if(!dead&&buyT>0&&shopOpen){
     if(/^Digit[0-9]$/.test(c)){shopKey(+c[5]);return}
     if(c==='Minus'){shopKey(11);return}
@@ -8089,6 +8089,7 @@ const DEVLOG=[
     ['Shooting on the move','Much more recoil and spread while running or jumping. Standing and crouching are unchanged.'],
     ['M249','Headshot damage lowered from 4x to 2x.'],
     ['Online play','Other players now move smoothly, with leg animation and footsteps.'],
+    ['Buy menu','Clicking in the buy menu no longer throws your grenade.'],
     ['Training range','The M4A1-S headshot damage shown now matches the real value.']
   ]},
   {v:'0.02',date:'31/12/2026',title:'Team saves and Wreckage ruins',items:[
