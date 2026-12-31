@@ -603,7 +603,7 @@ button.cc b{color:#ffd35a;font-size:13px}
   <div class="hud" id="pr"></div>
   <div id="set"><div class="sw">
     <div class="snav" id="snav">
-      <button data-p="gen">GENERAL</button><button data-p="xh">CROSSHAIR</button><button data-p="vm">VIEWMODEL</button><button data-p="kb">KEY BINDINGS</button><button data-p="how">HOW TO PLAY</button>
+      <button data-p="gen">GAME</button><button data-p="vid">VIDEO</button><button data-p="aud">AUDIO</button><button data-p="kb">CONTROLS</button><button data-p="xh">CROSSHAIR</button><button data-p="vm">VIEWMODEL</button><button data-p="acc">ACCOUNT</button><button data-p="how">HOW TO PLAY</button>
       <button id="sdone" class="sx">✕ CLOSE</button>
     </div>
     <div class="sbody" id="sbody"></div>
@@ -650,11 +650,11 @@ const hasAcc=u=>Object.prototype.hasOwnProperty.call(ACC.list,u);
 if(ACC.cur&&!hasAcc(ACC.cur))ACC.cur=null;
 if(ACC.cur)LSK.save+=':'+ACC.cur;
 const saveACC=()=>localStorage.setItem(ACC_KEY,JSON.stringify(ACC));
-const CFG={ggN:1,tdmBy:'time',tdmMin:5,tdmKill:50,exLv:3,name:'Player',nat:'vn',fov:75,res:'native',fps:0,showFps:true,botDiff:2,dv:1,autoGun:true,autoNade:true,bgm:50,sfxVol:220,voice:true,
+const CFG={ggN:1,tdmBy:'time',tdmMin:5,tdmKill:50,exLv:3,name:'Player',nat:'vn',fov:75,res:'native',fps:0,showFps:true,botDiff:2,dv:1,autoGun:true,autoNade:true,bgm:50,sfxVol:220,voice:true,amb:true,
  xh:{style:'dynamic',lock:'off',hit:true,dot:false,dyn:false,len:6,th:2,gap:4,outline:true,oth:1,color:'#ff3b3b'},
  vm:{x:0,y:0,z:0,bob:true,left:false}};
 try{const c0=JSON.parse(localStorage.getItem(LSK.cfg)||'null');if(c0&&c0.cfg)for(const k in c0.cfg){const v=c0.cfg[k];if(v&&typeof v==='object'&&CFG[k])Object.assign(CFG[k],v);else if(k in CFG)CFG[k]=v}if(c0&&c0.cfg&&c0.cfg.dv==null&&c0.cfg.botDiff!=null)CFG.botDiff=Math.min(5,(+c0.cfg.botDiff||0)+1);CFG.dv=1}catch(e){}
-if(ACC.cur)CFG.name=ACC.list[ACC.cur].disp;
+if(ACC.cur)CFG.name=ACC.list[ACC.cur].ign||ACC.list[ACC.cur].disp;
 let menuScene=null,menuCam=null,menuOn=false,tsOn=false;
 cam.fov=CFG.fov;cam.updateProjectionMatrix();
 const ren=new THREE.WebGLRenderer({antialias:CFG.aa!==false}); // khử răng cưa (đổi trong Settings, áp dụng khi tải lại trang)
@@ -1533,6 +1533,21 @@ function fxMonkey(A){
     fxVoice(out,t+at,hi?[[0,f],[len*.4,f*1.5],[len,f*.9]]:[[0,f*.85],[len*.7,f*1.2],[len,f]],F,hi?.42:.3,.015);
     at+=len+(hi?.07:.14)}
 }
+// Wreckage: gỗ nứt gãy ở xa (vừa) · hải tặc hò "yo-ho" (rất nhỏ)
+function fxWoodBreak(A){
+  const out=fxFar(A,4500),t=actx.currentTime+.05;
+  const crack=(at,f,v,len)=>{const s=actx.createBufferSource(),b=fxNode('BiquadFilter',{type:'bandpass',frequency:f,Q:2.5}),g=fxNode('Gain',{gain:0});s.buffer=fxNoise();
+    g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+len);fxChain(s,b,g,out);s.start(t+at,Math.random()*3,len+.02)};
+  crack(0,260,1.6,.3); // cú gãy trầm
+  crack(0,1500,1.3,.09);
+  let at=.06;for(let i=0,n=4+Math.floor(Math.random()*4);i<n;i++){crack(at,700+Math.random()*2200,.4+Math.random()*.6,.04+Math.random()*.08);at+=.03+Math.random()*.09} // mảnh vụn
+}
+function fxPirates(A){
+  const out=fxFar(A,1500),t=actx.currentTime+.05,F=[[520,4],[950,5]];
+  for(let v=0;v<4;v++){const f=105+v*17+Math.random()*8,d=Math.random()*.08;
+    fxVoice(out,t+d,[[0,f],[.12,f*1.12],[.3,f]],F,.07,.04); // yo
+    fxVoice(out,t+d+.5,[[0,f*1.3],[.25,f*1.5],[.8,f*.9]],F,.08,.05)} // hooo
+}
 function fxAmbStart(id){
   const A={id,gain:fxNode('Gain',{gain:0}),src:[],t:0,next:2};
   const noise=(rate)=>{const s=actx.createBufferSource();s.buffer=fxNoise();s.loop=true;s.playbackRate.value=rate||1;s.start(0,Math.random()*3);A.src.push(s);return s};
@@ -1559,27 +1574,29 @@ function fxAmbStop(){
   for(const s of A.src)try{s.stop()}catch(e){}
   A.gain.disconnect();
 }
-const AMB_MAPS=['dock','ind','jun','still','mold'];
+const AMB_MAPS=['dock','ind','jun','still','mold','atr'];
 function fxAudio(dt){
   try{
-    const want=running&&!document.hidden&&AMB_MAPS.includes(CURMAP);
+    const want=CFG.amb&&running&&!document.hidden&&AMB_MAPS.includes(CURMAP);
     if(MFX.amb&&MFX.amb.id!==CURMAP)fxAmbStop();
     if(want&&!MFX.amb){actx=actx||new (window.AudioContext||window.webkitAudioContext)();MFX.amb=fxAmbStart(CURMAP)}
     const A=MFX.amb;if(!A)return;
     if(want&&actx.state==='suspended')actx.resume();
     sfxBus();A.gain.gain.setTargetAtTime(want?A.vol||.45:0,actx.currentTime,.25);
     if(!want)return;
+    if(A.id==='atr'){A.chant=(A.chant===undefined?8:A.chant)-dt;if(A.chant<=0){fxPirates(A);A.chant=20+Math.random()*20}}
     A.next-=dt;if(A.next>0)return;
     if(A.id==='jun'){fxMonkey(A);A.next=5+Math.random()*9}
     else if(A.id==='still'){const a=Math.random()*6.28;fxPlop(P.x+Math.cos(a)*6,P.z+Math.sin(a)*6);A.next=1+Math.random()*2.5}
+    else if(A.id==='atr'){fxWoodBreak(A);A.next=7+Math.random()*10}
     else A.next=9;
   }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&MFX.amb)MFX.amb.gain.gain.value=0});
 function mapFxBuild(){
   MFX.map=CURMAP;MFX.tick=[];MFX.foot=null;MFX.ripple=null;MFX.water=[];MFX.track=new WeakMap();
-  if(CURMAP==='horus'){fxSand();fxFootprints(0x6b4718,.5,25)}
-  else if(CURMAP==='dock')fxFootprints(0x3f5a85,.75,30);
+  if(CURMAP==='horus'){fxSand();fxFootprints(0x6b4718,.5,10)}
+  else if(CURMAP==='dock')fxFootprints(0x3f5a85,.75,10);
   else if(CURMAP==='ind')fxSmoke();
   else if(CURMAP==='mold')fxSlime();
   else if(CURMAP==='still')fxWater();
@@ -1855,10 +1872,10 @@ function nearNode(x,z,y){
 }
 // ---- Bot né khói và lửa: không tự lao vào, chỉ liều khi sắp thua vì hết giờ ----
 function hzList(b){
-  const gy=b.gy||0,out=[];
+  const gy=b.gy||0,out=[],lv=o=>o.cells.some(c=>Math.abs(c.y-gy)<1);
   const urgent=!roundOver&&((B.planted&&b.team==='CT'&&B.t<(b.kit?5:10)+10)||(!B.planted&&b.team==='T'&&B.rt<25)||!!(B.planted&&b.flee&&!b.fled));
-  if(!(urgent&&b.hp>60))for(const f of fires)if(Math.abs(f.m.position.y-gy)<2.5)out.push({x:f.x,z:f.z,r:f.r+.5});
-  if(!urgent&&!b.esc_)for(const m of smokes)if(!(m.dent>0)&&Math.abs(m.y-gy)<2.5)out.push({x:m.x,z:m.z,r:m.r});
+  if(!(urgent&&b.hp>60))for(const f of fires)if(lv(f))out.push({x:f.x,z:f.z,r:f.r+.5});
+  if(!urgent&&!b.esc_)for(const m of smokes)if(lv(m))out.push({x:m.x,z:m.z,r:m.r});
   return out;
 }
 const hzAt=(hz,x,z)=>hz.find(h=>Math.hypot(h.x-x,h.z-z)<h.r);
@@ -2956,11 +2973,75 @@ function animBot(b,dt){
   if(b.sd>2.3){b.sd=0;if(sp>3.1){stepSfx(b.mate?1:2,b.gy,p.x,p.z);hearSound(p.x,p.z,16,b.mate?bots:mates)}}
   if(b.mf>0){b.mf-=dt;b.mfm.visible=b.mf>0}else b.mfm.visible=false;
 }
+// ---- Khói/lửa chia ô: mỗi ô nằm trên mặt sàn riêng, tràn xuống tối đa 1 tầng ----
+const SM_CS=.9,FI_CS=.8,DROP=3.1; // cỡ ô khói · ô lửa · độ cao 1 tầng
+const cKey=(i,j)=>i*100+j;
+function surfY(x,z,max){let g=0;for(const a of aabbs)if(a.h>g&&a.h<=max&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1)g=a.h;return g}
+function spreadCells(x,y0,z,R,cs,up){
+  const out=[],n=Math.ceil(R/cs);
+  for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){
+    if(Math.hypot(i,j)*cs>R)continue;
+    const cx=x+i*cs,cz=z+j*cs,y=surfY(cx,cz,y0+up);
+    if(y0-y>DROP)continue;
+    if(aabbs.some(a=>a.h>y0+up&&a.y0<=y+.6&&cx>=a.x0&&cx<=a.x1&&cz>=a.z0&&cz<=a.z1))continue; // ô nằm trong tường
+    if((i||j)&&segBlocked({x,y:y0+up+.05,z},{x:cx,y:y0+up+.05,z:cz}))continue; // tường chắn
+    out.push({i,j,x:cx,y,z:cz,d:Math.hypot(i,j)*cs});
+  }
+  return out;
+}
+function inSmoke(m,x,y,z){
+  const c=m.g.get(cKey(Math.round((x-m.x)/SM_CS),Math.round((z-m.z)/SM_CS)));
+  return !!c&&c.k>.5&&y>=c.y-.1&&y<c.y+4.4;
+}
 function smokeCut(a,b,m){
-  if(!(m.er>0))return false;
-  const sc=m.er/3.4,y0=m.y||0,y1=y0+4.6*sc,dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/.4));
-  for(let i=0;i<=n;i++){const t=i/n,y=a.y+dy*t;if(y<y0||y>y1)continue;if(Math.hypot(a.x+dx*t-m.x,a.z+dz*t-m.z)<m.er)return true}
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,u=Math.max(0,Math.min(1,((m.x-a.x)*dx+(m.z-a.z)*dz)/(dx*dx+dz*dz||1)));
+  if(Math.hypot(a.x+dx*u-m.x,a.z+dz*u-m.z)>m.r+1)return false;
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/.4));
+  for(let i=0;i<=n;i++){const t=i/n;if(inSmoke(m,a.x+dx*t,a.y+dy*t,a.z+dz*t))return true}
   return false;
+}
+const SM_LV=[[.55,.9],[1.6,.92],[2.65,.9],[3.55,.8]],SM_O=new THREE.Object3D(); // [cao, bán kính] cụm khói mỗi ô
+function mkSmoke(x,y0,z){
+  const cells=spreadCells(x,y0,z,3.4,SM_CS,1.3),mat=new THREE.MeshLambertMaterial({color:0xaeb3ba,emissive:0x34373c,side:THREE.DoubleSide});mat.userData.own=true;
+  const m=new THREE.InstancedMesh(GC(THREE.SphereGeometry,1,10,8),mat,cells.length*SM_LV.length);m.frustumCulled=false;
+  const sm={x,z,y:y0,r:3.4,er:1.2,t:18,age:0,m,mat,cells,g:new Map()};
+  cells.forEach((c,n)=>{c.n=n;c.k=0;c.off=0;c.last=-1;c.jit=SM_LV.map(()=>[(Math.random()-.5)*.25,(Math.random()-.5)*.25,(Math.random()-.5)*.25]);sm.g.set(cKey(c.i,c.j),c)});
+  smokeAnim(sm,0);scene.add(m);return sm;
+}
+function smokeAnim(sm,dt){
+  sm.er=sm.r*Math.min(1,.35+sm.age/1.2*.65);let dirty=false;
+  for(const c of sm.cells){
+    c.off=Math.max(0,c.off-dt);const to=c.d<=sm.er&&!c.off?1:0;
+    c.k+=(to-c.k)*Math.min(1,dt*(to?5:14));if(Math.abs(to-c.k)<.01)c.k=to;
+    if(c.k===c.last)continue;c.last=c.k;dirty=true;
+    SM_LV.forEach(([h,r],i)=>{const q=c.jit[i];SM_O.position.set(c.x+q[0],c.y+h+q[1],c.z+q[2]);SM_O.scale.setScalar(r*c.k);SM_O.updateMatrix();sm.m.setMatrixAt(c.n*SM_LV.length+i,SM_O.matrix)});
+  }
+  if(dirty)sm.m.instanceMatrix.needsUpdate=true;
+}
+function mkFire(x,y0,z,own,who){
+  const m=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.4,depthWrite:false});mat.userData.own=true;
+  const f={x,z,r:3.2,ox:x,oz:z,t:7,k:0,m,mat,own,who,g:new Map(),fl:[]};
+  f.cells=spreadCells(x,y0,z,3.2,FI_CS,STEP);
+  for(const c of f.cells){
+    c.m=new THREE.Group();c.m.position.set(c.x,c.y+.04,c.z);
+    const q=new THREE.Mesh(GC(THREE.PlaneGeometry,FI_CS,FI_CS),mat);q.rotation.x=-Math.PI/2;c.m.add(q);
+    if((!c.i&&!c.j)||Math.random()<.35){const o=new THREE.Mesh(GC(THREE.ConeGeometry,.22,.8,5),FIREM[Math.random()<.33?1:0]);o.position.set((Math.random()-.5)*.4,.35,(Math.random()-.5)*.4);c.m.add(o);f.fl.push(o)}
+    m.add(c.m);f.g.set(cKey(c.i,c.j),c);
+  }
+  scene.add(m);return f;
+}
+function inFire(f,x,y,z){
+  const c=f.g.get(cKey(Math.round((x-f.ox)/FI_CS),Math.round((z-f.oz)/FI_CS)));
+  return !!c&&y>c.y-.5&&y<c.y+1.2;
+}
+// smoke dập đúng những ô lửa bị khói phủ
+function douse(f){
+  const n=f.cells.length;
+  f.cells=f.cells.filter(c=>{if(!smokes.some(m=>inSmoke(m,c.x,c.y+.3,c.z)))return true;f.m.remove(c.m);f.g.delete(cKey(c.i,c.j));return false});
+  if(f.cells.length===n||!f.cells.length)return;
+  f.fl=f.fl.filter(o=>o.parent.parent);
+  f.x=f.cells.reduce((v,c)=>v+c.x,0)/f.cells.length;f.z=f.cells.reduce((v,c)=>v+c.z,0)/f.cells.length;
+  f.r=Math.max(...f.cells.map(c=>Math.hypot(c.x-f.x,c.z-f.z)))+.45;
 }
 
 function segBlocked(a,b){
@@ -2975,7 +3056,7 @@ function segBlocked(a,b){
   return false;
 }
 function los(a,b,dist,ns){
-  if(!ns&&smokes.some(m=>!(m.dent>0)&&smokeCut(a,b,m)))return false;
+  if(!ns&&smokes.some(m=>smokeCut(a,b,m)))return false;
   return !segBlocked(a,b);
 }
 const BOT_SPD=1.53; // 3,4 (bot chạy) x 1,53 = 5,2, ngang người chơi cầm súng trường
@@ -3540,7 +3621,7 @@ function callOut(b,q){
 }
 // Thoát khỏi vùng lửa
 function fireEscape(b,dt){
-  const p=b.g.position,f=fires.find(f=>Math.hypot(f.x-p.x,f.z-p.z)<f.r+.4);
+  const p=b.g.position,f=fires.find(f=>f.cells.some(c=>Math.abs(c.y-(b.gy||0))<1&&Math.hypot(c.x-p.x,c.z-p.z)<.8));
   if(!f){b.esc_=null;return false}
   if(!b.esc_){let bd=1e9;for(const n of NAVL){if(Math.hypot(n.x-f.x,n.z-f.z)<f.r+1.5||Math.abs(n.y-(b.gy||0))>1.5)continue;const d=Math.hypot(n.x-p.x,n.z-p.z);if(d<bd){bd=d;b.esc_=n}}}
   if(!b.esc_)return false;
@@ -4199,7 +4280,7 @@ function syncBgm(){
 }
 new MutationObserver(syncBgm).observe(stage,{attributes:true,attributeFilter:['class']});
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,syncBgm,true)); // trình duyệt chỉ cho phát sau thao tác đầu tiên
-const audioRows=()=>sld('sfxVol','Game sound effects (%)',0,400,20)+tog('voice','Voice announcements')+sld('bgm','Menu music volume',0,100,5);
+const audioRows=()=>sld('sfxVol','Game sound effects (%)',0,400,20)+tog('voice','Voice announcements')+tog('amb','Ambient sound (wind, water, jungle…)')+sld('bgm','Menu music volume',0,100,5);
 $('set').addEventListener('input',e=>{if(e.target.dataset.s==='bgm')setTimeout(syncBgm,0)});
 try{indexedDB.deleteDatabase('mvpMusic')}catch(e){} // dọn file nhạc MVP đã lưu trước đây
 setTimeout(syncBgm,0);
@@ -4380,7 +4461,7 @@ function shoot(){
         if(b.hp<=0){
           const fl=[];
           if(head)fl.push('hs');if(nWall||nBody)fl.push('wall');
-          if(smokes.some(sm=>!(sm.dent>0)&&smokeCut(start,h.point,sm)))fl.push('smoke');
+          if(smokes.some(sm=>smokeCut(start,h.point,sm)))fl.push('smoke');
           if(b.bl>0)fl.push('blind');if(w.cat===3&&!P.zoom)fl.push('noscope');if(P.y>.05)fl.push('air');if(flashT>.8)fl.push('attblind');
           if(head)sess.hs++;kills++;killReward(w.kv);botDown(b,ROS.me[0],w,head,null,fl);
         }
@@ -4771,7 +4852,7 @@ function knifeStrike(stab){
   sfx(700,.08,'triangle',.08);
   if(best.mate)ffMsg();
   const fl=[],eye=cam.getWorldPosition(new V3()),aim=hit?hit.point:new V3(q.x,q.y+1.2,q.z);
-  if(smokes.some(sm=>!(sm.dent>0)&&smokeCut(eye,aim,sm)))fl.push('smoke');
+  if(smokes.some(sm=>smokeCut(eye,aim,sm)))fl.push('smoke');
   if(best.bl>0)fl.push('blind');if(P.y>.05)fl.push('air');if(flashT>.8)fl.push('attblind');
   hitBot(best,head?9999:dmg,head?1:.85,'PK',P.x,P.z,undefined,undefined,head,fl);
   const dead1=best.hp<=0;hitMark(head,dead1);if(head){hitSfx(true);if(dead1&&!best.mate)sess.hs++}
@@ -5679,9 +5760,11 @@ function boom(g){
   skNade(g);
   const p=g.m.position,t=g.type,own=g.own,who=g.who,x=p.x,z=p.z,ot=own==='P'?side:own;
   if(t!=='dc')scene.remove(g.m);
-  const see=(u,d,ns)=>{const q=u===PL?PL:u.g.position;return los(new V3(x,Math.max(.5,p.y),z),new V3(q.x,q.y+1.2,q.z),Math.max(.1,d),ns)};
+  const see=(u,d,ns)=>{const q=u===PL?PL:u.g.position;// điểm nổ nâng 0,15 để không dính mặt thùng/bục; flash xét tới mắt, HE xét tới thân
+    const ey=t!=='fl'?q.y+1.2:u===PL?cam.position.y:q.y+1.5;
+    return los(new V3(x,Math.max(.5,p.y+.15),z),new V3(q.x,ey,q.z),Math.max(.1,d),ns)};
   if(t==='he'){
-    sfx(70,.6,'sawtooth',.3,.3,x,z);sfxN(.5,.35,700,x,z,.5);puff(p,4,0xffa030,.35);smokes.forEach(sm=>{if(Math.hypot(sm.x-x,sm.z-z)<sm.r+2)sm.dent=3});
+    sfx(70,.6,'sawtooth',.3,.3,x,z);sfxN(.5,.35,700,x,z,.5);puff(p,4,0xffa030,.35);smokes.forEach(sm=>sm.cells.forEach(c=>{if(Math.hypot(c.x-x,c.z-z)<2.8&&p.y>c.y-1.5&&p.y<c.y+5.4&&!segBlocked({x,y:p.y+.5,z},{x:c.x,y:Math.max(p.y,c.y)+.5,z:c.z}))c.off=3})); // HE chỉ thổi tan phần khói trong tầm nổ
     blast(p,8,(u,d)=>{if(!see(u,d,true))return;const dmg=28*(1-d/8);if(u===PL)hurt(dmg,.5,own==='P'?null:who,'he');else hitBot(u,dmg,.5,own,x,z,'he',who)});
   }else if(t==='fl'){
     sfx(2200,.3,'sine',.1,undefined,x,z);sfxN(.15,.25,4000,x,z,.6);puff(p,2.5,0xffffff,.2);
@@ -5698,22 +5781,10 @@ function boom(g){
     });
   }else if(t==='sm'){
     sfx(250,.6,'sawtooth',.06,.4,x,z);sfxN(.6,.15,1200,x,z,.5);
-    // Smoke đặc: cột khói kín từ sàn tới trần + các cụm khói bao quanh (không có khoảng rỗng, nhìn từ trong cũng kín)
-    const mat=new THREE.MeshLambertMaterial({color:0xaeb3ba,emissive:0x34373c,side:THREE.DoubleSide}),m=new THREE.Group();mat.userData.own=true;
-    const add=(geo,px,py,pz,sy)=>{const o=new THREE.Mesh(geo,mat);o.position.set(px,py,pz);if(sy)o.scale.y=sy;m.add(o)};
-    add(GC(THREE.CylinderGeometry,3,3,4.4,20),0,2.2,0);
-    add(GC(THREE.SphereGeometry,3,20,8,0,6.2832,0,1.5708),0,4.4,0,.5);
-    for(let i=0;i<14;i++){const a=i/14*6.2832+Math.random()*.4,rr=2.2+Math.random()*.55;add(GC(THREE.SphereGeometry,1.2+(i%3)*.15,10,8),Math.cos(a)*rr,.6+((i*7)%5)*.85,Math.sin(a)*rr)}
-    for(let i=0;i<6;i++){const a=i/6*6.2832;add(GC(THREE.SphereGeometry,1.5,10,8),Math.cos(a)*1.5,4.2,Math.sin(a)*1.5)}
-    m.position.set(x,Math.max(0,p.y-.12),z);m.scale.setScalar(.35);scene.add(m);smokes.push({x,z,y:Math.max(0,p.y-.12),r:3.4,er:1.2,t:18,age:0,dent:0,k:1,m,mat});
-    fires=fires.filter(f=>{if(Math.hypot(f.x-x,f.z-z)<3.4+f.r*.5){rmFx(f.m);return false}return true});
+    smokes.push(mkSmoke(x,surfY(x,z,p.y+.05),z));
   }else if(t==='mo'){
     sfx(150,.5,'sawtooth',.12,undefined,x,z);
-    const m=new THREE.Group(),disc=new THREE.Mesh(GC(THREE.CircleGeometry,3.2,20),new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.4}));disc.material.userData.own=true;
-    disc.rotation.x=-Math.PI/2;disc.position.y=.04;m.add(disc);
-    const fl=[];
-    for(let i=0;i<14;i++){const a=Math.random()*6.28,r=Math.sqrt(Math.random())*2.8,c=new THREE.Mesh(GC(THREE.ConeGeometry,.22,.8,5),FIREM[i%3?0:1]);c.position.set(Math.cos(a)*r,.35,Math.sin(a)*r);m.add(c);fl.push(c)}
-    m.userData={fl,disc};m.position.set(x,Math.max(0,p.y-.12),z);scene.add(m);fires.push({x,z,r:3.2,t:7,k:0,m,own,who});
+    fires.push(mkFire(x,surfY(x,z,p.y+.05),z,own,who));
   }else{
     decoys.push({x,z,t:12,k:0,own:ot,m:g.m});
   }
@@ -5732,13 +5803,14 @@ function utilTick(dt){
     }else if(g.gl&&g.type!=='dc')g.t=0; // chạm đất: smoke/lửa kích hoạt, flash/HE nổ ngay (HE & flash còn nổ khi hết ngòi)
     if(g.t<=0){gren.splice(gren.indexOf(g),1);boom(g)}
   }
-  smokes=smokes.filter(m=>{m.t-=dt;m.age+=dt;m.dent=Math.max(0,m.dent-dt);if(m.t<=0){rmFx(m.m);return false}m.k+=((m.dent>0?0:1)-m.k)*Math.min(1,dt*(m.dent>0?14:4));m.er=m.r*Math.min(1,.35+m.age/1.2*.65)*m.k;if(m.er<.05)m.er=0;m.m.visible=m.er>0;m.m.scale.setScalar(Math.max(.01,m.er/3.4));const tr=m.t<2;if(m.mat.transparent!==tr){m.mat.transparent=tr;m.mat.needsUpdate=true}m.mat.opacity=tr?m.t/2:1;return true});
+  smokes=smokes.filter(m=>{m.t-=dt;m.age+=dt;if(m.t<=0){rmFx(m.m);return false}smokeAnim(m,dt);const tr=m.t<2;if(m.mat.transparent!==tr){m.mat.transparent=tr;m.mat.needsUpdate=true}m.mat.opacity=tr?m.t/2:1;return true});
   {let el=window.__smk;if(!el){el=window.__smk=document.createElement('div');el.className='hud';el.style.cssText='inset:0;background:#bcc2ca;opacity:0;transition:opacity .2s;pointer-events:none';const fl=$('flash');fl.parentNode.insertBefore(el,fl)}
-   el.style.opacity=(!dead&&smokes.some(m=>m.er>.5&&Math.hypot(P.x-m.x,P.z-m.z)<m.er*.9))?.97:0}
+   el.style.opacity=(!dead&&smokes.some(m=>inSmoke(m,cam.position.x,cam.position.y,cam.position.z)))?.97:0}
   fires=fires.filter(f=>{
-    if(smokes.some(m=>!(m.dent>0)&&m.er>.3&&Math.hypot(m.x-f.x,m.z-f.z)<m.er+f.r*.5)){rmFx(f.m);return false}f.t-=dt;f.k-=dt;{const u=f.m.userData,fd=f.t<1?Math.max(0,f.t):1;u.fl.forEach(c=>c.scale.set((.8+Math.random()*.4)*fd,(.6+Math.random()*.9)*fd,(.8+Math.random()*.4)*fd));u.disc.material.opacity=(.3+Math.random()*.12)*fd}
-    if(f.t<=0){rmFx(f.m);return false}
-    if(f.k<=0){f.k=1;const ex=f.ex||(f.ex=new Map()),seen=new Set();blast(new V3(f.x,0,f.z),f.r,(u,d)=>{seen.add(u);const n=ex.get(u)||0,dm=4*Math.pow(1.6,n);ex.set(u,n+1);if(u===PL){hurt(dm,1,f.own==='P'?null:f.who,'mo');B.prog=0}else{hitBot(u,dm,1,f.own,undefined,undefined,'mo',f.who);u.df=0;u.pr=0}});ex.forEach((v,u)=>{if(!seen.has(u))ex.delete(u)})}
+    douse(f);f.t-=dt;f.k-=dt;if(f.t<=0||!f.cells.length){rmFx(f.m);f.mat.dispose();return false}
+    {const fd=f.t<1?f.t:1;f.fl.forEach(c=>c.scale.set((.8+Math.random()*.4)*fd,(.6+Math.random()*.9)*fd,(.8+Math.random()*.4)*fd));f.mat.opacity=(.3+Math.random()*.12)*fd}
+    if(f.k<=0){f.k=1;const ex=f.ex||(f.ex=new Map()),seen=new Set(),burn=u=>{seen.add(u);const n=ex.get(u)||0,dm=4*Math.pow(1.6,n);ex.set(u,n+1);if(u===PL){hurt(dm,1,f.own==='P'?null:f.who,'mo');B.prog=0}else{hitBot(u,dm,1,f.own,undefined,undefined,'mo',f.who);u.df=0;u.pr=0}};
+      if(!dead&&inFire(f,P.x,PL.y,P.z))burn(PL);bots.concat(mates).forEach(b=>{const q=b.g.position;if(b.hp>0&&inFire(f,q.x,b.gy||0,q.z))burn(b)});ex.forEach((v,u)=>{if(!seen.has(u))ex.delete(u)})}
     return true;
   });
   decoys=decoys.filter(d=>{
@@ -6195,21 +6267,28 @@ const seg=(p,l,o)=>'<div class="so"><span>'+l+'</span><div class="tg">'+o.map(x=
 const sld=(p,l,mn,mx,st)=>'<div class="so"><span>'+l+'</span><input type="range" data-s="'+p+'" min="'+mn+'" max="'+mx+'" step="'+st+'" value="'+gv(p)+'"><b>'+gv(p)+'</b></div>';
 const sel=(p,l,o)=>'<div class="so"><span>'+l+'</span><select data-c="'+p+'">'+o.map(x=>'<option value="'+x[0]+'"'+(String(gv(p))===String(x[0])?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div>';
 function pgGen(){
-  return '<h3>GENERAL</h3><div class="so"><span>Player name</span><input type="text" id="nm" maxlength="14" value="'+CFG.name.replace(/"/g,'')+'"></div>'+
-  sel('nat','Nationality',[['','— None —']].concat(NATS))+'<div class="so"><span>Avatar</span><div style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><div class="avp'+(AVOK?' has':'')+'"></div><button class="sec" id="avbtn2">📷 Change photo</button><button class="sec" id="avdel2" style="'+(AVOK?'':'display:none')+'">Remove</button><input type="file" id="avfile2" accept="image/*" hidden></div></div>'+
-  '<div class="so"><span>Mouse sensitivity</span><input type="range" id="sens" min="0.3" max="3" step="0.1" value="'+sens+'"><b id="sensv">'+sens.toFixed(1)+'</b></div>'+
-  sld('fov','Field of view',60,110,1)+
-  '<h3>GRAPHICS</h3>'+
-  sel('res','Resolution',[['native','Native (default)'],['max','Max quality (up to 2.5x)'],[1440,'1440p'],[1080,'1080p'],[900,'900p'],[720,'720p'],[540,'540p'],[360,'360p (lowest)']])+
+  return '<h3>GAME</h3>'+'<div class="so"><span>Auto reload</span><select onchange="CFG.ar=this.value;saveCfg()">'+[['normal','Always normal reload'],['silent','Always silent reload'],['manual','Manual reload']].map(a=>'<option value="'+a[0]+'"'+((CFG.ar||'normal')===a[0]?' selected':'')+'>'+a[1]+'</option>').join('')+'</select></div>'+
+  tog('autoGun','Auto-pick up a gun if you have none')+
+  tog('autoNade','Auto-pick up grenades if you have none')+
+  '<div class="so"><span>Bot difficulty</span><small>'+'Set automatically by your FACEIT level ('+rankOf(SV.rating)+', '+SV.rating+' ELO).'+' Higher levels mean tougher bots and more $ per match (half on a loss). Higher levels react faster and are more accurate with more headshots; weapon damage, fire rate and movement speed do not scale. From Level 3 bots always buy armor. From Level 7 bots also use utility tactically, hold angles, pre-aim and react to the situation; Level 10 plays like a pro. Teammates use the same difficulty. Ranked: base ±25 ELO, adjusted by match Rating 3.0 (win: no upper cap, a lower rating earns less; loss −40…−10).</small></div>';
+}
+function pgVid(){
+  return '<h3>VIDEO</h3>'+sld('fov','Field of view',60,110,1)+
+    sel('res','Resolution',[['native','Native (default)'],['max','Max quality (up to 2.5x)'],[1440,'1440p'],[1080,'1080p'],[900,'900p'],[720,'720p'],[540,'540p'],[360,'360p (lowest)']])+
   '<div class="so"><span></span><small id="resi"></small></div>'+
   sel('fps','Frame rate limit',[[0,'Unlimited (screen refresh)'],[30,'30 FPS'],[60,'60 FPS'],[90,'90 FPS'],[120,'120 FPS'],[144,'144 FPS'],[240,'240 FPS']])+
   tog('showFps','Show FPS counter')+
   seg('aa','Anti-aliasing (reload page to apply)',[[true,'On'],[false,'Off']])+
-  tog('autoGun','Auto-pick up a gun if you have none')+
-  tog('autoNade','Auto-pick up grenades if you have none')+
-  '<h3>AUDIO</h3>'+audioRows()+'<h3>GAMEPLAY</h3>'+'<div class="so"><span>Auto reload</span><select onchange="CFG.ar=this.value;saveCfg()">'+[['normal','Always normal reload'],['silent','Always silent reload'],['manual','Manual reload']].map(a=>'<option value="'+a[0]+'"'+((CFG.ar||'normal')===a[0]?' selected':'')+'>'+a[1]+'</option>').join('')+'</select></div>'+'<div class="so"><span>Bot difficulty</span><small>'+'Set automatically by your FACEIT level ('+rankOf(SV.rating)+', '+SV.rating+' ELO).'+' Higher levels mean tougher bots and more $ per match (half on a loss). Higher levels react faster and are more accurate with more headshots; weapon damage, fire rate and movement speed do not scale. From Level 3 bots always buy armor. From Level 7 bots also use utility tactically, hold angles, pre-aim and react to the situation; Level 10 plays like a pro. Teammates use the same difficulty. Ranked: base ±25 ELO, adjusted by match Rating 3.0 (win: no upper cap, a lower rating earns less; loss −40…−10).</small></div>'+
-  '<div class="so"><span>Fullscreen</span><button class="sec" id="sfs">⛶ Toggle fullscreen</button></div>'+
-  '<h3>ACCOUNT</h3><div class="so"><span>Reset account</span><div style="display:flex;gap:8px;justify-content:flex-end">'+(acArm?'<button class="sec" id="acreset" style="background:#c0392b;color:#fff">Confirm delete all</button><button class="sec" id="acno">Cancel</button>':'<button class="sec" id="acreset">↺ Reset account</button>')+'</div></div><div class="so"><span></span><small>'+(acArm?'This permanently deletes $, gems, skins, cases, keys, level, rank, stats and avatar. Settings &amp; key bindings are kept.':'Delete all progress and start over.')+'</small></div>';
+  '<div class="so"><span>Fullscreen</span><button class="sec" id="sfs">⛶ Toggle fullscreen</button></div>';
+}
+function pgAud(){
+  return '<h3>AUDIO</h3>'+audioRows();
+}
+function pgAcc(){
+  const a=ACC.cur&&ACC.list[ACC.cur],row=(l,v)=>'<div class="so"><span>'+l+'</span><b style="width:auto">'+v+'</b></div>';
+  return '<h3>ACCOUNT</h3>'+row('Account name',a?esc(a.disp):'Guest (not logged in)')+row('In-game name',esc(CFG.name||'Player'))+
+  '<div class="so"><span>Profile</span>'+(menuOn?'<button class="sec" id="sprof">Edit name, photo and bio</button>':'<small>Edit your name and photo on the bio card in the main menu.</small>')+'</div>'+
+  '<div class="so"><span>Reset account</span><div style="display:flex;gap:8px;justify-content:flex-end">'+(acArm?'<button class="sec" id="acreset" style="background:#c0392b;color:#fff">Confirm delete all</button><button class="sec" id="acno">Cancel</button>':'<button class="sec" id="acreset">↺ Reset account</button>')+'</div></div><div class="so"><span></span><small>'+(acArm?'This permanently deletes $, gems, skins, cases, keys, level, rank, stats and avatar. Settings &amp; key bindings are kept.':'Delete all progress and start over.')+'</small></div>';
 }
 function pgXh(){
   const X=CFG.xh;
@@ -6226,7 +6305,8 @@ function pgVm(){
   return '<h3>VIEWMODEL</h3>'+sld('vm.x','Offset X (left / right)',-0.15,0.15,0.01)+sld('vm.y','Offset Y (down / up)',-0.15,0.15,0.01)+sld('vm.z','Offset Z (back / forward)',-0.3,0.3,0.01)+tog('vm.bob','Weapon bobbing')+tog('vm.left','Left-handed (hold weapons in left hand)')+'<div class="sbtns"><button class="sec" id="vmreset">Reset viewmodel</button></div>';
 }
 function pgKb(){
-  return '<h3>KEY BINDINGS</h3><div id="binds"></div><div class="sbtns"><button id="sreset" class="sec">Reset to default</button></div><p style="font-size:12px;opacity:.8">Click a slot, then press a key, mouse button or scroll to bind it. Esc: cancel · Backspace/Delete: unbind. Arrow keys ← → always turn; if the browser can’t lock the mouse, the game switches to free look.</p>';
+  return '<h3>MOUSE</h3><div class="so"><span>Mouse sensitivity</span><input type="range" id="sens" min="0.3" max="3" step="0.1" value="'+sens+'"><b id="sensv">'+sens.toFixed(1)+'</b></div>'+
+  '<h3>KEY BINDINGS</h3><div id="binds"></div><div class="sbtns"><button id="sreset" class="sec">Reset to default</button></div><p style="font-size:12px;opacity:.8">Click a slot, then press a key, mouse button or scroll to bind it. Esc: cancel · Backspace/Delete: unbind. Arrow keys ← → always turn; if the browser can’t lock the mouse, the game switches to free look.</p>';
 }
 function pgHow(){
   return '<div class="how"><h3>HOW TO PLAY</h3><p><b>Goal.</b> 5v5 bomb defusal: Attackers (ATK) carry the bomb to site A or B, plant it (hold E) and protect it until it explodes. Defenders (DEF) stop them, and defuse (hold X, twice as fast with a kit) if it is planted. Unranked and Ranked: first to 13 rounds, overtime at 12-12. Bots match your rank; only Ranked changes your ELO.</p><p><b>Before a match.</b> All ten players vote the map (a tie is revoted between the tied maps, a second tie is random). A knife round follows and does not count in the score; the winning team votes its starting side.</p><p><b>Buying.</b> 15 seconds of prep, 20 seconds to buy. Press B for the menu, 1–5 picks a column, then the item number. Select the item you just bought again (or Shift + number / right click) to refund it.</p><p><b>Combat.</b> Left click fires, right click scopes (sniper) or stabs (knife). Karambit: left click slashes up, right click slashes across. Butterfly: left click slashes across, right click slashes up. Guns have recoil patterns: pull the mouse down to compensate, crouch or walk for accuracy. Bullets go through thin walls and players, and yours hurt teammates.</p><p><b>Grenades.</b> Press 4, hold the mouse and release to throw (left: far, right: soft, both: medium).</p><p><b>Other.</b> Tab: scoreboard. F: inspect. G: drop primary. '+uk()+': pick up. When dead, left click changes who you watch.</p></div>';
@@ -6235,10 +6315,10 @@ function openSet(p){if(p)setPage=p;$('set').classList.add('on');renderSet()}
 function updRes(){const el=$('resi');if(el){const r=ren.getPixelRatio?ren.getPixelRatio():1;el.textContent='Rendering at '+Math.round(stage.clientWidth*r)+' × '+Math.round(stage.clientHeight*r)}}
 function renderSet(){
   document.querySelectorAll('#snav [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===setPage));
-  $('sbody').innerHTML={gen:pgGen,xh:pgXh,vm:pgVm,kb:pgKb,how:pgHow}[setPage]();
+  $('sbody').innerHTML={gen:pgGen,vid:pgVid,aud:pgAud,acc:pgAcc,xh:pgXh,vm:pgVm,kb:pgKb,how:pgHow}[setPage]();
   if(setPage==='kb')renderBinds();
   if(setPage==='xh')applyXh();
-  if(setPage==='gen')updRes();
+  if(setPage==='vid')updRes();
 }
 $('set').addEventListener('click',e=>{
   const kb=e.target.closest('.kb');
@@ -6255,6 +6335,7 @@ $('set').addEventListener('click',e=>{
     RESETTING=true;try{localStorage.removeItem(LSK.save);localStorage.removeItem('clutchSave')}catch(e){} // xóa cả khóa cũ để migration không khôi phục lại
     SV=null;location.reload();return}
   if(b.id==='sfs'){toggleFS();return}
+  if(b.id==='sprof'){$('set').classList.remove('on');bioBg=bgOk(SV.biobg)?SV.biobg:'';bioAv=AVOK?SV.avatar:'';bioOpen=bioEdit=true;bioCard();$('bname').focus();return}
   if(b.id==='vmreset'){Object.assign(CFG.vm,{x:0,y:0,z:0,bob:true,left:false});saveCfg();renderSet();return}
   if(b.id==='xcopy'){const code=btoa(JSON.stringify(CFG.xh));if(navigator.clipboard)navigator.clipboard.writeText(code).catch(()=>{});const i=$('xcode');if(i){i.value=code;i.select()}}
 });
@@ -6262,7 +6343,6 @@ $('set').addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='sens'){sens=+t.value;$('sensv').textContent=sens.toFixed(1);saveCfg();return}
   if(t.dataset.s){sv(t.dataset.s,+t.value);t.nextElementSibling.textContent=t.value;return}
-  if(t.id==='nm'){CFG.name=t.value.replace(/[<>&"']/g,'').slice(0,14)||'Player';ROS.me[0].nm=CFG.name;if(ACC.cur){ACC.list[ACC.cur].disp=CFG.name;saveACC()}saveCfg();return}
   if(t.id==='xcol'){sv('xh.color',t.value);return}
   if(t.id==='xcode'){try{Object.assign(CFG.xh,JSON.parse(atob(t.value.trim())));saveCfg();applyXh()}catch(err){}}
 });
@@ -6661,8 +6741,6 @@ function applyAvatar(){
   AVOK=typeof SV.avatar==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(SV.avatar);
   document.documentElement.style.setProperty('--avt',AVOK?"url('"+SV.avatar+"')":'none');
   lastTB='';
-  const p=document.querySelector('#set .avp');if(p)p.classList.toggle('has',AVOK);
-  const d=$('avdel2');if(d)d.style.display=AVOK?'':'none';
 }
 applyAvatar();
 function mkSd(){return{r:0,k:0,a:0,d:0,dmg:0,kast:0,sw:0,mk:0,opk:0,opd:0,trk:0,trd:0,snk:0,ut:0,cl:0,cs:0,cw:0,sg:0,sgr:0}}
@@ -7645,18 +7723,17 @@ function playerCard(){
 document.addEventListener('click',e=>{
   const t=e.target;
   if(t.id==='avbtn'){const f=$('avfile');if(f)f.click()}
-  else if(t.id==='avbtn2'){const f=$('avfile2');if(f)f.click()}
-  else if(t.id==='avdel2'){delete SV.avatar;saveSV();applyAvatar()}
   else if(t.id==='avdel'){delete SV.avatar;saveSV();applyAvatar();const st=$('mm').scrollTop;mmRender('stats');$('mm').scrollTop=st}
 });
 document.addEventListener('change',e=>{
-  const fid=e.target.id;if(fid!=='avfile'&&fid!=='avfile2'&&fid!=='bcfile')return;
+  const fid=e.target.id;if(fid!=='avfile'&&fid!=='bpfile'&&fid!=='bcfile')return;
   const f=e.target.files&&e.target.files[0];
   if(!f||!/^image\//.test(f.type))return;
   const rd=new FileReader();
   rd.onload=()=>{const im=new Image();im.onload=()=>{
     const sz=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;
     c.getContext('2d').drawImage(im,(im.width-sz)/2,(im.height-sz)/2,sz,sz,0,0,256,256);
+    if(fid==='bpfile'){bioAv=c.toDataURL('image/jpeg',.85);const el=document.querySelector('#biom .bpimg');if(el)el.style.backgroundImage="url('"+bioAv+"')";return} // chỉ lưu khi bấm Save
     try{SV.avatar=c.toDataURL('image/jpeg',.85);saveSV()}catch(err){}
     applyAvatar();
     if(fid==='bcfile')bioCard();
@@ -7994,13 +8071,18 @@ $('mmc').addEventListener('click',e=>{
   if(SV.eq[spW]===k&&SV.eqf[spW]===o.fl)SV.eqf[spW]=fl;
   done();
 });
-let bioEdit=false,bioOpen=false,bioBg='';
+let bioEdit=false,bioOpen=false,bioBg='',bioAv='';
 const bgOk=v=>typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
 const bgCss=v=>bgOk(v)?"url('"+v+"')":'';
 
 
 const bioBadges=()=>ACH.map(a=>{const lv=a[4].filter((g,i)=>(SV.ac||{})[a[0]+(i+1)]).length;return lv?[a[0],a[1]+' '+a[2]+(a[4].length>1?' '+ROMAN[lv-1]:'')]:null}).filter(Boolean);
 const bioTxt=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function setIgn(v){
+  const a=ACC.cur&&ACC.list[ACC.cur],n=String(v).replace(/[<>&"']/g,'').trim().slice(0,14);
+  CFG.name=n||(a?a.disp:'Player');ROS.me[0].nm=CFG.name;
+  if(a){a.ign=n;saveACC()}saveCfg();
+}
 function bioCard(){
   const av=typeof SV.avatar==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(SV.avatar),bio=typeof SV.bio==='string'?SV.bio:'';
   const t=SV.st,nat=(NATS.find(n=>n[0]===CFG.nat)||[])[1],wp=Object.entries(t.wu||{}).filter(e=>WDEF[e[0]]&&e[1].t>0).sort((a,b)=>b[1].t-a[1].t)[0];
@@ -8029,9 +8111,12 @@ function bioCard(){
   const badges=bioOpen?bioBadges():[],bg=bioEdit?bioBg:SV.biobg;
   m.innerHTML=!bioOpen?'':'<div class="bmc" role="dialog" aria-label="Bio card"><div class="bmbg" style="background-image:'+bgCss(bg)+'">'+
     '<label class="bgb">Upload background<input type="file" id="bgfile" accept="image/*" hidden></label>'+(bioEdit?'<button class="bgb" data-bio="nobg">Remove</button>':'')+'</div><div class="bmi"><h3>'+natFlag(CFG.nat,18)+' '+esc(CFG.name||'Player')+'</h3>'+
-    (bioEdit?opt('bbadge','Badge',badges,SV.badge,badges.length?'None':'Unlock an achievement first')+
+    (bioEdit?'<div class="bpav"><div class="bpimg"'+(bioAv?' style="background-image:url(\''+bioAv+'\')"':'')+'></div><label class="bgb">Change photo<input type="file" id="bpfile" accept="image/*" hidden></label><button data-bio="noav">Remove photo</button></div>'+
+      '<label class="bsel">In-game name<input id="bname" maxlength="14" value="'+esc(CFG.name||'').replace(/"/g,'&quot;')+'"></label>'+
+      opt('bnat','Nationality',NATS,CFG.nat,'— None —')+
+      opt('bbadge','Badge',badges,SV.badge,badges.length?'None':'Unlock an achievement first')+
       '<textarea id="bct" maxlength="100" rows="3" aria-label="Bio" placeholder="Say something about yourself">'+bioTxt(bio)+'</textarea><div class="bcb"><button data-bio="save">Save</button><button data-bio="cancel">Cancel</button></div>'
-      :full+'<p>'+(bio?bioTxt(bio):'No bio yet.')+'</p><div class="bcb"><button data-bio="edit">Edit bio card</button><button data-bio="close">Close</button></div>')+'</div></div>';
+      :full+'<p>'+(bio?bioTxt(bio):'No bio yet.')+'</p><div class="bcb"><button data-bio="edit">Edit profile</button><button data-bio="close">Close</button></div>')+'</div></div>';
 }
 document.addEventListener('change',e=>{
   if(e.target.id!=='bgfile'||!e.target.files[0])return;
@@ -8047,10 +8132,11 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-bio]');if(!b)return;
+  if(b.dataset.bio==='noav'){bioAv='';document.querySelector('#biom .bpimg').style.backgroundImage='';return}
   if(b.dataset.bio==='nobg'){bioBg='';document.querySelector('#biom .bmbg').style.backgroundImage='';return}
-  if(b.dataset.bio==='save'){SV.bio=$('bct').value.trim().slice(0,100);if($('bbadge').value||bioBadges().length)SV.badge=$('bbadge').value;SV.biobg=bioBg;saveSV()}
-  if(b.dataset.bio==='edit')bioBg=bgOk(SV.biobg)?SV.biobg:'';
-  bioOpen=b.dataset.bio!=='close';bioEdit=b.dataset.bio==='edit';bioCard();if(bioEdit)$('bct').focus();
+  if(b.dataset.bio==='save'){SV.bio=$('bct').value.trim().slice(0,100);if($('bbadge').value||bioBadges().length)SV.badge=$('bbadge').value;SV.biobg=bioBg;if(bioAv)SV.avatar=bioAv;else delete SV.avatar;saveSV();setIgn($('bname').value);CFG.nat=$('bnat').value;saveCfg();applyAvatar()}
+  if(b.dataset.bio==='edit'){bioBg=bgOk(SV.biobg)?SV.biobg:'';bioAv=AVOK?SV.avatar:''}
+  bioOpen=b.dataset.bio!=='close';bioEdit=b.dataset.bio==='edit';if(b.dataset.bio==='save')mmRender(mmTab);bioCard();if(bioEdit)$('bname').focus();
 });
 {const st=document.createElement('style');st.textContent=`
 .mver .bc{display:inline-block;box-sizing:border-box;width:min(240px,100%);padding:10px;background:#111722e6;border:1px solid #2b3648;border-radius:12px;color:#eef2f8;text-align:left;font:13px system-ui,sans-serif}
@@ -8067,6 +8153,7 @@ document.addEventListener('click',e=>{
 #biom .bsel{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}#biom select{min-width:0;max-width:65%;background:#0b1018;color:#fff;border:1px solid #58657a;border-radius:6px;padding:5px;font:inherit}
 @media(max-width:560px){#biom .bmc{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) auto}}
 #biom h3{margin:0 0 8px;font-size:20px;overflow-wrap:anywhere}#biom p{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#biom .bpav{display:flex;align-items:center;gap:8px}#biom .bpimg{flex:none;width:64px;height:64px;border-radius:8px;background:#26344a center/cover}#biom input#bname{min-width:0;width:65%;background:#0b1018;color:#fff;border:1px solid #58657a;border-radius:6px;padding:6px;font:inherit}
 #biom .bcr{display:flex;justify-content:space-between;gap:8px;margin-top:5px}#biom .bcr span{color:#8a96a8}
 #biom textarea{box-sizing:border-box;width:100%;margin-top:14px;resize:none;background:#0b1018;color:#fff;border:1px solid #58657a;border-radius:8px;padding:10px;font:inherit}
 #biom .bcb{display:flex;gap:8px;margin-top:12px}#biom button{flex:1;margin:0;cursor:pointer;border:0;border-radius:6px;background:#ffffff1f;color:#fff;padding:9px;font:inherit}
@@ -8094,7 +8181,16 @@ const DEVLOG=[
     ['Logo','Copycat Shooting now has its own logo.'],
     ['Quick switch','No more delay on your pistol, knife or grenades after a sniper shot.'],
     ['Buy menu','Clicking in the buy menu no longer throws your grenade.'],
-    ['Training range','The M4A1-S headshot damage shown now matches the real value.']
+    ['Training range','The M4A1-S headshot damage shown now matches the real value.'],
+    ['Flashbang fix','Flashes that pop on crates and platforms, or in view over low cover, now blind you.'],
+    ['Smoke and fire spread','Smoke and fire on high ground now spill down one level.'],
+    ['Partial clearing','An HE grenade clears only the smoke near its blast, and smoke puts out only the flames it covers.'],
+    ['Footprints','Footprints on snow and sand now disappear after 10 seconds.'],
+    ['Ambient sound','New On/Off option under Settings, Audio.'],
+    ['Wreckage sounds','Distant wood breaking and a very faint pirate chant.'],
+    ['Settings layout','Settings are now grouped into Game, Video, Audio, Controls, Crosshair, Viewmodel and Account.'],
+    ['In-game name','Your in-game name can differ from your account name.'],
+    ['Profile editing','Change your in-game name, photo, nationality, badge, bio and background on the bio card.']
   ]},
   {v:'0.02',date:'31/12/2026',title:'Team saves and Wreckage ruins',items:[
     ['Passing saved guns','A bot that survives with a gun can hand it to a teammate who is playing better and cannot afford it, including you.'],
@@ -8447,7 +8543,7 @@ function showAcc(mode){
   const TITLE={login:'Log in',new:'Create account',forgot:'Recover account',link:'Secure your account'},GO={login:'Log in',new:'Create account',forgot:'Reset password',link:'Save'};
   d.innerHTML='<div><h2>'+TITLE[mode]+'</h2>'+(me?'<span>Signed in as: '+(me.email||ACC.cur)+'</span>':'')+
     (mode==='login'?inp('au','Gmail','email',64)+inp('ap','Password','password',64):
-     mode==='new'?inp('au','Gmail (name@gmail.com)','email',64)+inp('ap','Password (at least 6 characters)','password',64)+inp('an','Display name','text',14)+qa:
+     mode==='new'?inp('au','Gmail (name@gmail.com)','email',64)+inp('ap','Password (at least 6 characters)','password',64)+inp('an','Account name','text',14)+qa:
      mode==='forgot'?inp('au','Gmail','email',64)+'<span id="aqt"></span>'+inp('aa','Your answer','text',40)+inp('ap','New password (at least 6 characters)','password',64):
      inp('au','Gmail (name@gmail.com)','email',64,me.email||(GMAIL_RE.test(ACC.cur)?ACC.cur:''))+inp('ap','Current password','password',64)+qa)+
     '<p role="alert" id="ae"></p><button class="go">'+GO[mode]+'</button>'+
@@ -8477,7 +8573,7 @@ function showAcc(mode){
         if(!GMAIL_RE.test(u))return err('Enter a Gmail address, for example name@gmail.com');
         if(findAcc(u))return err('This Gmail already has an account. Log in or recover it.');
         if(p.length<6)return err('Password must be at least 6 characters.');
-        if(!n)return err('Please enter a display name.');
+        if(!n)return err('Please enter an account name.');
         if(ans.length<2)return err('Please answer the recovery question.');
         const salt=newSalt(),qs=newSalt(),acc={salt,hash:await passHash(p,salt),disp:n,email:u,q:+q('#aq').value,qs,qh:await passHash(ans,qs)};
         // tài khoản đầu tiên nhận tiến độ đang có
