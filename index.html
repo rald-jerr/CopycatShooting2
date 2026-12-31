@@ -612,7 +612,7 @@ button.cc b{color:#ffd35a;font-size:13px}
   <div id="mm">
     <div class="mtop">
       <div class="mver"></div>
-      <div class="mlogo">COPYCAT SHOOTING<i> 2</i> <small style="font-size:11px;font-style:normal;opacity:.6">v0.02</small></div>
+      <div class="mlogo">COPYCAT SHOOTING<i> 2</i> <small style="font-size:11px;font-style:normal;opacity:.6">v0.03</small></div>
       <div class="mright"><div class="coin"><span>$</span><b id="mmcoin">0</b><span>💎</span><b id="mmgem">0</b><button id="mplus">+</button></div><button class="gear" id="mgear" title="Settings">⚙</button><button class="gear" id="mmfs" title="Fullscreen">⛶</button><button class="accb" id="mlogin" data-acc="1">Log in</button></div>
     </div>
     <div class="mnav" id="mnav"><button data-t="home">PLAY</button><button data-t="inv">INVENTORY</button><button data-t="shop">CRATES</button><button data-t="skins">MARKET</button><button data-t="stats">STATS</button><button data-t="map">MAP OVERVIEW</button><button data-t="devlog">DEVLOG</button><button id="cmbtn">CUSTOM MAP</button></div>
@@ -8080,6 +8080,17 @@ document.addEventListener('click',e=>{
 .mver .bcb{display:flex;gap:6px;margin-top:6px}.mver .bcb button{flex:1}`;document.head.appendChild(st)}
 // ===== DEVLOG: bản mới thêm một mục ở ĐẦU mảng =====
 const DEVLOG=[
+  {v:'0.03',date:'31/12/2026',title:'Reloads, bolt-actions and movement',items:[
+    ['Reload animations','Smoother support-hand motion around the gun. On most guns the weapon now tilts and you rack it from above. Top-mounted magazines lift out.'],
+    ['Hands and wrists','Thicker, connected glove fingers, and the wrist now turns with the hand while racking.'],
+    ['Sniper bolt-action','AWP and SSG bolts now lift, pull, push and lock in turn, worked by the right hand.'],
+    ['Shotguns','Every shell now takes the same time to load, so reload length depends on how many you need.'],
+    ['Movement speed','Players run a bit slower than in v0.02. Bots are faster and now run about as fast as a rifle player.'],
+    ['Shooting on the move','Much more recoil and spread while running or jumping. Standing and crouching are unchanged.'],
+    ['M249','Headshot damage lowered from 4x to 2x.'],
+    ['Online play','Other players now move smoothly, with leg animation and footsteps.'],
+    ['Training range','The M4A1-S headshot damage shown now matches the real value.']
+  ]},
   {v:'0.02',date:'31/12/2026',title:'Team saves and Wreckage ruins',items:[
     ['Passing saved guns','A bot that survives with a gun can hand it to a teammate who is playing better and cannot afford it, including you.'],
     ['Smarter saving','Bots holding an expensive gun save it earlier when a stronger teammate needs it.'],
