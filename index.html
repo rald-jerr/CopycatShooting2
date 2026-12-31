@@ -2271,8 +2271,8 @@ function gloveHand(h,mat,pad,pose,q){
   const B=(x,y,z,sx,sy,sz,m)=>hBall(h,m||mat,x*q,y,z,sx,sy,sz);
   if(pose==='fore'){
     B(-.004,-.004,.004,.038,.021,.05);B(-.014,-.006,.032,.028,.022,.03);
-    for(let i=0;i<4;i++){const z=-.036+i*.022;C([[-.008,-.008,z],[.03,-.004,z-.002],[.048,.026,z-.003],[.045,.052,z-.004]],.0108-(i===0?.0008:0));B(.047,.024,z-.002,.008,.009,.009,pad)}
-    C([[-.028,-.004,.026],[-.047,.018,.002],[-.046,.046,-.018],[-.041,.058,-.036]],.0128);
+    for(let i=0;i<4;i++){const z=-.033+i*.021;C([[-.014,-.006,z*.5+.022],[-.008,-.008,z]],.0128);C([[-.008,-.008,z],[.03,-.004,z-.002],[.048,.026,z-.003],[.038,.05,z-.004]],.012-(i===0?.0008:0));B(.047,.024,z-.002,.008,.009,.009,pad)}
+    C([[-.012,-.006,.036],[-.034,.002,.016],[-.044,.022,-.006],[-.04,.036,-.03]],.0148);
   }else if(pose==='open'){
     B(0,0,0,.043,.019,.046);B(0,-.001,.028,.034,.019,.03);
     const F=[[-.03,.052],[-.01,.066],[.01,.07],[.029,.062]];
@@ -2281,9 +2281,9 @@ function gloveHand(h,mat,pad,pose,q){
     B(0,.016,.004,.03,.007,.026,pad);
   }else{
     B(.028,-.002,.008,.017,.037,.037);B(.016,.004,.032,.024,.028,.024);
-    for(let i=0;i<3;i++){const y=.008-i*.021;C([[.031,y,-.012],[.019,y-.003,-.041],[-.012,y-.004,-.043],[-.028,y-.004,-.022]],.0108-(i===2?.0014:0));B(.033,y,-.022,.009,.0095,.012,pad)}
-    C([[.03,.031,-.008],[.026,.043,-.044],[.008,.046,-.066],[-.006,.043,-.064]],.0105);B(.035,.03,-.02,.009,.009,.012,pad); // ngón trỏ đặt lên cò
-    C([[.018,.024,.034],[-.012,.037,.026],[-.028,.028,-.002],[-.029,.022,-.029]],.0128);
+    for(let i=0;i<3;i++){const y=.007-i*.02;C([[.019,y*.8,.022],[.031,y,-.012]],.013);C([[.031,y,-.012],[.019,y-.003,-.041],[-.012,y-.004,-.043],[-.028,y-.004,-.022]],.012-(i===2?.0014:0));B(.033,y,-.022,.009,.0095,.012,pad)}
+    C([[.019,.018,.022],[.029,.025,-.01]],.013);C([[.029,.025,-.01],[.025,.031,-.044],[.008,.033,-.062],[-.006,.031,-.06]],.0118);B(.034,.025,-.022,.009,.009,.012,pad); // ngón trỏ đặt lên cò
+    C([[.016,.016,.036],[-.012,.028,.024],[-.028,.021,-.002],[-.029,.016,-.028]],.0146);
   }
 }
 // lòng bàn tay một khối liền: sec=[[x,y,z, nửa rộng, nửa dày]...] từ cổ tay tới khớp ngón; ax = trục bề rộng, bx = trục bề dày
@@ -5264,6 +5264,7 @@ function vmArms(m){ // chạy sau khi đã đặt vị trí/góc súng (hoặc d
     _dv.set(S.x+a.userData.s*.06,S.y-.3,S.z+.08).sub(_ev);const len=Math.max(.2,Math.min(.5,_dv.length()));_dv.normalize();
     const ws=a.parent.getWorldScale(_sv).x||1,gk=(.55+.72*ws)/ws;
     if(fq)_bq.copy(fq);else _bq.setFromUnitVectors(_fw,_bv);
+    if(a.userData.tw)_bq.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),a.userData.tw)); // cẳng tay xoay theo bàn tay
     a.parent.getWorldQuaternion(_aq).invert();a.quaternion.copy(_aq.multiply(_cq).multiply(_bq));
     const f=a.userData.fore,u=a.userData.upper;
     f.position.z=.03;f.scale.set(gk,gk,AL/ws);
@@ -5351,7 +5352,7 @@ function vmUpdate(dt){
   if(rp>0&&SPR){const e=rlSeg(rp,0,.14)-rlSeg(rp,.86,1),f=rp>.84&&rp<.94?Math.sin((rp-.84)/.1*Math.PI):0;
     x+=SPR[0]*e;y+=SPR[1]*e;z+=SPR[2]*e;rx+=SPR[3]*e-f*.06;ry+=SPR[4]*e;rz+=SPR[5]*e+(w.k==='r8'?f*.35:0)}
   else if(rp>0){const tl=rlSeg(rp,0,.12)-rlSeg(rp,.9,1),ck=rlSeg(rp,.7,.78)-rlSeg(rp,.9,.98),bump=(a,d)=>rp>a&&rp<a+d?Math.sin((rp-a)/d*Math.PI):0;
-    y+=tl*.085-ck*.01;x-=tl*.085;z-=tl*.05;rz+=-tl*.42+ck*.4;rx+=tl*.3-ck*.16;ry+=tl*.62-ck*.3;
+    y+=tl*.085-ck*.01;x-=tl*.085;z-=tl*.05;rz+=-tl*.42+ck*(w.pel&&w.k!=='mag7'?.4:.95);rx+=tl*.3-ck*.16;ry+=tl*.62-ck*.3;
     if(!shells){const hit=bump(.66,.07);y+=hit*.022;rx+=hit*.07} // vỗ băng đạn vào
     if(!shells){const rel=bump(.12,.08);y-=rel*.012;rz-=rel*.05}
     const snap=bump(.875,.07);z+=snap*.025;rx-=snap*.05}           // khóa nòng đóng lại
@@ -5401,7 +5402,7 @@ function vmUpdate(dt){
   if(rl&&rl.shell)rl.shell.visible=false;
   if(ud.ch)ud.ch.position.copy(ud.ch0);
   if(rp>0){
-    const h0=ud.hL0||new THREE.Vector3(),H=[h0.x,h0.y,h0.z],add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z],C=rl.chg,out=add(H,-.1,-.34,.14),Cp=add(C,-.03,-.014,.016),pm=rl.mag[1]>h0.y+.04?add(rl.mag,0,.11,0):add(rl.mag,0,-.22,-.05);
+    const h0=ud.hL0||new THREE.Vector3(),H=[h0.x,h0.y,h0.z],add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z],C=rl.chg,out=add(H,-.1,-.34,.14),Cp=add(C,-.012,.048,.012),pm=rl.mag[1]>h0.y+.04?add(rl.mag,0,.11,0):add(rl.mag,0,-.22,-.05);
     const pull=rlSeg(rp,.78,.855)-rlSeg(rp,.87,.895); // kéo ra sau rồi thả
     let K;
     if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(w.mag-w.ammo,w.res)),d=.62/n;
@@ -5410,14 +5411,31 @@ function vmUpdate(dt){
       const q=rlPath(K,rp),i=Math.floor((rp-.08)/d),u=(rp-.08)/d-i;
       if(rp>.08&&i<n&&u>.45){rl.shell.visible=true;rl.shell.position.set(q[0]+.012,q[1]+.035,q[2])}}
     else K=[[0,H],[.13,rl.mag],[.3,pm],[.43,out],[.53,pm],[.66,rl.mag],[.71,add(rl.mag,0,-.012,0),1],
-            [.745,[rl.lx,(rl.mag[1]+C[1])/2,(rl.mag[2]+C[2])/2],1],[.78,Cp],[.855,add(Cp,0,0,.065)],[.9,add(Cp,-.045,-.015,.05),1],[.95,[rl.lx,(C[1]+H[1])/2,(C[2]+H[2])/2],1],[1,H]];
+            [.745,[rl.lx,C[1]+.06,(rl.mag[2]+C[2])/2],1],[.78,Cp],[.855,add(Cp,0,0,.065)],[.9,add(Cp,-.045,-.015,.05),1],[.95,[rl.lx,C[1]+.05,(C[2]+H[2])/2],1],[1,H]];
     if(ud.hL){const q=rlPath(K,rp);ud.hL.position.set(q[0],q[1],q[2]);ud.hL.visible=true}
     if(ud.slide)ud.slide.position.z=ud.slide0.z+Math.max(pull,w.ammo===0&&rp<.87?1:0)*.045;
     if(ud.pump&&!ud.slide&&!ud.bolt)ud.pump.position.z=ud.pump0.z+pull*.09;
     if(ud.bolt&&!ud.slide){ud.bolt.position.z=ud.bolt0.z+pull*.08;ud.bolt.rotation.z=-(rlSeg(rp,.755,.785)-rlSeg(rp,.89,.93))*1.1}
     if(ud.ch)ud.ch.position.z=ud.ch0.z+pull*.065;
   }
-  {const e=rp>0?rlSeg(rp,.7,.78)-rlSeg(rp,.9,.98):0;for(const a of ud.arms||[])if(a.userData.s<0){const u=a.userData;if(u.d0==null)u.d0=u.drop||0;u.drop=u.d0+e*.8}}
+  {const e=rp>0?rlSeg(rp,.7,.78)-rlSeg(rp,.9,.98):0;for(const a of ud.arms||[])if(a.userData.s<0){const u=a.userData;if(u.d0==null)u.d0=u.drop||0;u.drop=u.d0-(shells||SPR?0:e*.35)}
+    const hd=ud.hL;if(hd){const u=hd.userData,k=!shells&&!SPR&&(ud.slide||ud.bolt||ud.ch)&&!(w&&(w.k==='awp'||w.k==='ssg'))?e:0;if(u.rz0==null){u.rz0=hd.rotation.z;u.ry0=hd.rotation.y}
+      hd.rotation.z=u.rz0-k*2.8;hd.rotation.y=u.ry0-k*.7; // cổ tay quay ra trái, thẳng với cẳng tay
+      const a=u.arm;if(a){const d=a.userData;if(d.bx0==null)d.bx0=d.bx||0;d.bx=d.bx0-k*.5;d.tw=-k*2.8}}}
+  // Súng tỉa: tay phải nâng cần -> kéo ra -> đẩy vào -> gập xuống
+  {const ra=(ud.arms||[]).find(a=>a.userData.s>0),h=ra&&ra.parent;
+    if(h&&h!==m){if(!h.userData.p0)h.userData.p0=h.position.clone();h.position.copy(h.userData.p0)}
+    if(ud.bolt&&w&&(w.k==='awp'||w.k==='ssg')){const B0=ud.bolt,
+      t=rp>0?cl((rp-.7)/.27,0,1):vm.bolt>0?cl(1-vm.bolt/.9,0,1):0;
+      const lift=rlSeg(t,.18,.3)-rlSeg(t,.72,.84),back=rlSeg(t,.31,.48)-rlSeg(t,.54,.71);
+      B0.position.z=ud.bolt0.z+back*.085;B0.rotation.z=lift;
+      if(rp>.7&&ud.hL&&ud.hL0)ud.hL.position.lerp(ud.hL0,rlSeg(rp,.7,.76)); // tay trái giữ súng
+      if(t>0&&h&&h!==m){m.updateMatrixWorld(true);
+        if(!B0.userData.knob){const inv=new THREE.Matrix4().copy(B0.matrixWorld).invert(),bx=new THREE.Box3();
+          B0.traverse(o=>{if(!o.isMesh)return;const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();bx.union(g.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)))});
+          B0.userData.knob=bx.isEmpty()?new THREE.Vector3(.05,.03,0):new THREE.Vector3(bx.max.x,(bx.min.y+bx.max.y)/2,(bx.min.z+bx.max.z)/2)}
+        const p=m.worldToLocal(B0.localToWorld(B0.userData.knob.clone()));p.x+=.028;p.y-=.012;p.z+=.02;
+        h.position.lerp(p,rlSeg(t,0,.18)-rlSeg(t,.84,1))}}}
   if(ud.sl)ud.sl.visible=false;
   if(ud.fm){ud.fm.position.set(0,0,0);ud.fm.visible=true}
   if(SPR&&rp>0){
