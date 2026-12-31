@@ -2977,7 +2977,9 @@ function los(a,b,dist,ns){
   if(!ns&&smokes.some(m=>!(m.dent>0)&&smokeCut(a,b,m)))return false;
   return !segBlocked(a,b);
 }
+const BOT_SPD=1.53; // 3,4 (bot chạy) x 1,53 = 5,2, ngang người chơi cầm súng trường
 function stepBot(b,dx,dz,sp,dt){
+  sp*=BOT_SPD;
   const l=Math.hypot(dx,dz)||1,p=b.g.position,hz=hzList(b);
   let ux=dx/l,uz=dz/l;
   if(hz.length){
@@ -5271,11 +5273,21 @@ function vmArms(m){ // chạy sau khi đã đặt vị trí/góc súng (hoặc d
 }
 // ---- Thay đạn + lên đạn cơ học: tay trái cầm băng đạn, kéo khóa nòng / trượt / cần lên đạn ----
 const rlSeg=(t,a,b)=>ease(cl((t-a)/(b-a),0,1));
-function rlPath(K,t){for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],u=rlSeg(t,a[0],b[0]);return[0,1,2].map(j=>a[1][j]+(b[1][j]-a[1][j])*u)}return K[K.length-1][1]}
+function rlPath(K,t){ // điểm có cờ 1 = đi lướt qua (giữ vận tốc), không cờ = dừng lại để cầm / kéo
+  for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],h=b[0]-a[0]||1e-6,u=cl((t-a[0])/h,0,1);
+    if(!a[2]&&!b[2]){const e=rlSeg(t,a[0],b[0]);return[0,1,2].map(j=>a[1][j]+(b[1][j]-a[1][j])*e)}
+    const tan=(n,j)=>K[n][2]&&K[n+1]?(K[n+1][1][j]-K[n-1][1][j])/(K[n+1][0]-K[n-1][0]):0,u2=u*u,u3=u2*u;
+    return[0,1,2].map(j=>(2*u3-3*u2+1)*a[1][j]+(u3-2*u2+u)*h*tan(i-1,j)+(3*u2-2*u3)*b[1][j]+(u3-u2)*h*tan(i,j))}
+  return K[K.length-1][1]}
+// Chống tay xuyên súng: tay trái luôn đi vòng bên trái các khối của thân súng
+function gunBoxes(m,ud){const skip=new Set(),L=[];[ud.hL,ud.mag,ud.fm,ud.sl,ud.tip,ud.iron&&ud.iron.g,...(ud.arms||[])].forEach(o=>o&&o.traverse(c=>skip.add(c)));
+  m.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(m.matrixWorld).invert();
+  m.traverse(o=>{if(!o.isMesh||skip.has(o))return;for(let q=o;q&&q!==m;q=q.parent)if(!q.visible)return;
+    const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();L.push(g.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)))});return L}
 function rlSetup(m,ud){ // đo một lần: đáy băng đạn, điểm kéo lên đạn; súng không có khóa nòng thì gắn thêm cần kéo
   if(ud.rl)return ud.rl;
   m.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(m.matrixWorld).invert(),box=o=>{if(!o)return null;const b=new THREE.Box3().setFromObject(o);return b.isEmpty()?null:b.applyMatrix4(inv)};
-  const h=ud.hL0||new THREE.Vector3(0,-.07,-.2),mb=box(ud.mag),sb=box(ud.slide),bb=box(ud.bolt),r={};
+  const h=ud.hL0||new THREE.Vector3(0,-.07,-.2),mb=box(ud.mag),sb=box(ud.slide),bb=box(ud.bolt),r={};r.lx=Math.max(-.16,Math.min(-.07,...gunBoxes(m,ud).map(b=>b.min.x-.03)));
   r.mag=mb?[0,mb.min.y+.02,(mb.min.z+mb.max.z)/2]:[0,h.y-.05,h.z*.4];
   if(sb)r.chg=[0,sb.max.y-.01,sb.max.z-.03];
   else if(bb)r.chg=[bb.max.x,(bb.min.y+bb.max.y)/2,(bb.min.z+bb.max.z)/2];
@@ -5393,12 +5405,12 @@ function vmUpdate(dt){
     const pull=rlSeg(rp,.78,.855)-rlSeg(rp,.87,.895); // kéo ra sau rồi thả
     let K;
     if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(w.mag-w.ammo,w.res)),d=.62/n;
-      K=[[0,H],[.08,port]];for(let i=0;i<n;i++){const t=.08+i*d;K.push([t+d*.45,out],[t+d*.82,add(port,0,-.035,0)],[t+d,port])}
+      K=[[0,H],[.08,port]];for(let i=0;i<n;i++){const t=.08+i*d;K.push([t+d*.45,out],[t+d*.82,add(port,0,-.035,0),1],[t+d,port])}
       K.push([.78,C],[.855,add(C,0,0,.09)],[.9,C],[1,H]);
       const q=rlPath(K,rp),i=Math.floor((rp-.08)/d),u=(rp-.08)/d-i;
       if(rp>.08&&i<n&&u>.45){rl.shell.visible=true;rl.shell.position.set(q[0]+.012,q[1]+.035,q[2])}}
-    else K=[[0,H],[.13,rl.mag],[.3,pm],[.43,out],[.53,pm],[.66,rl.mag],[.71,add(rl.mag,0,-.012,0)],
-            [.78,Cp],[.855,add(Cp,0,0,.065)],[.9,add(Cp,-.045,-.015,.05)],[1,H]];
+    else K=[[0,H],[.13,rl.mag],[.3,pm],[.43,out],[.53,pm],[.66,rl.mag],[.71,add(rl.mag,0,-.012,0),1],
+            [.745,[rl.lx,(rl.mag[1]+C[1])/2,(rl.mag[2]+C[2])/2],1],[.78,Cp],[.855,add(Cp,0,0,.065)],[.9,add(Cp,-.045,-.015,.05),1],[.95,[rl.lx,(C[1]+H[1])/2,(C[2]+H[2])/2],1],[1,H]];
     if(ud.hL){const q=rlPath(K,rp);ud.hL.position.set(q[0],q[1],q[2]);ud.hL.visible=true}
     if(ud.slide)ud.slide.position.z=ud.slide0.z+Math.max(pull,w.ammo===0&&rp<.87?1:0)*.045;
     if(ud.pump&&!ud.slide&&!ud.bolt)ud.pump.position.z=ud.pump0.z+pull*.09;
@@ -5930,7 +5942,7 @@ const SPRAY_K=1.25,PISTOL_K=2.2; // hệ số giật chung và riêng súng lụ
 // Bắn khi đang chạy / đang nhảy: giật nhân thêm (đứng yên, ngồi, đi bộ không đổi)
 const MOVE_RCL=2.2,JUMP_RCL=3.5;
 function recoilShot(w){
-  const m=P.y>.05?JUMP_RCL:Math.hypot(P.vx||0,P.vz||0)>3?MOVE_RCL:1,p0=P.pp||0,y0=P.py||0;
+  const m=P.y>.05?JUMP_RCL:Math.hypot(P.vx||0,P.vz||0)>3.2?MOVE_RCL:1,p0=P.pp||0,y0=P.py||0;
   recoilBase(w);
   if(m>1){P.pp=Math.min(.8,p0+(P.pp-p0)*m);P.py=y0+(P.py-y0)*m}
 }
@@ -5955,7 +5967,7 @@ function spreadOf(w){
   const sp=Math.hypot(P.vx||0,P.vz||0);
   // đứng yên / ngồi / đi bộ: đạn đi đúng tâm ngắm; độ giật chỉ làm lệch hướng súng cho phát SAU. Riêng shotgun vẫn chùm đạn
   let s=w.pel?w.spr*(hold('crouch')?.65:1)*(P.zoom?.7:1):0;
-  let mv=Math.max(0,sp-(w.cat===3?.8:3))*(w.cat===3?.035:w.cat===0?.012:.018);
+  let mv=Math.max(0,sp-(w.cat===3?.8:3.2))*(w.cat===3?.035:w.cat===0?.012:.018);
   if(P.y>.05)mv+=w.cat===3?.22:w.cat===0?.07:.1;
   if(w.cat===3&&!P.zoom)s+=.042;
   if(P.zoom)mv*=SCOPE_MV;
@@ -6377,7 +6389,7 @@ function update(dt){
   if(busy){if(!B.prog){announce(plant?"I'm planting the bomb":"I'm defusing the bomb",true);vm.beep=0;if(plant&&!P.c4){P.c4=true;P.nm=P.kf=false;reloadT=0;gunLook();hud()}}
     if(plant&&(vm.beep-=dt)<=0){vm.beep=.38;sfx(900+Math.random()*700,.07,'square',.09)}B.prog+=dt;if(plant&&B.prog>=3.2)plantBomb(P.x,P.z,true);if(defuse&&B.prog>=(P.kit?5:10)){sfx(900,.4,'sine',.08);sess.df++;if(B.t<.5)sess.hero=1;P.money=Math.min(16000,P.money+300);B.dby=ROS.me[0];endRound('CT','You defused the bomb! CT wins',3500)}}else B.prog=0;
   {
-    const bs=P.kf?250:P.nm?245:(wp().v||240),sp=bs*.0225*(hold('crouch')?.34:hold('walk')?.52:1)*(P.zoom?(isDot(wp())?.8:.55):1);
+    const bs=P.kf?250:P.nm?245:(wp().v||240),sp=bs*.024*(hold('crouch')?.34:hold('walk')?.52:1)*(P.zoom?(isDot(wp())?.8:.55):1);
     const go=l>0&&!busy&&frz<=0,wx=go?dx/l*sp:0,wz=go?dz/l*sp:0,air=P.y>.05;
     const kk=Math.min(1,dt*(air?1.5:go?11:16));
     P.vx+=(wx-P.vx)*kk;P.vz+=(wz-P.vz)*kk;
