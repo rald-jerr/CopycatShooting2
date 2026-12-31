@@ -6296,7 +6296,7 @@ function loop(t){
   if(CFG.fps>0){const iv=1000/CFG.fps;if(t-lastR<iv-2)return;lastR=t}
   const dt=Math.min((t-last)/1000,.05);last=t;
   fpsN++;if(t-fpsT>=500){const f=Math.round(fpsN*1000/(t-fpsT));fpsN=0;fpsT=t;const el=$('fps');if(el)el.textContent=f+' fps'}
-  stage.classList.toggle('nl',running&&noLock&&!(shopOpen&&buyT>0));if(running){update(dt);sbUpdate();sbFit()}
+  stage.classList.toggle('nl',running&&noLock&&!(shopOpen&&buyT>0));if(running||(window.mpLive&&mpLive())){if(!running){for(const k in keys)keys[k]=false;firing=false}update(dt);sbUpdate();sbFit()}
   else if(menuOn&&menuScene){if(typeof menuFrame==='function')menuFrame(t)}
   else if(tsOn){const a=t*.00008;cam.position.set(Math.cos(a)*62,36,Math.sin(a)*62);cam.lookAt(0,0,0)}
   else{cam.position.set(P.x,1.6,P.z);cam.rotation.set(0,yaw,0)}
@@ -8247,39 +8247,85 @@ mmOpen('home');mmCoin();
 .mg .exlv{grid-column:1/-1;flex-direction:row;font-size:12px}.mg .exlv button{flex:1;min-width:0;padding:5px 0}
 #acc{position:fixed;inset:0;z-index:99999;background:rgba(5,8,12,.94);display:flex;overflow:auto;color:#fff;font:15px sans-serif}
 #acc div{margin:auto;width:min(320px,90vw);display:flex;flex-direction:column;gap:10px}
-#acc input{padding:10px;font:inherit;background:#10151d;color:#fff;border:1px solid #58657a}#acc p{margin:0;color:#ff8f7a}`;document.head.appendChild(st)}
+#acc input,#acc select{padding:10px;font:inherit;background:#10151d;color:#fff;border:1px solid #58657a}#acc p{margin:0;color:#ff8f7a}`;document.head.appendChild(st)}
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
 async function passHash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
   return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},k,256))}
-function showAcc(isNew){
+// Tài khoản lưu trong trình duyệt: khóa là Gmail (tài khoản cũ giữ tên đăng nhập để không mất tiến độ)
+const HOBBY_Q=['What is your favorite hobby?','What is your favorite sport?','What is your favorite food?','What is your favorite movie?','What is your favorite game?'];
+const GMAIL_RE=/^[a-z0-9][a-z0-9._+-]*@gmail\.com$/;
+const normAns=a=>a.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,'');
+const findAcc=id=>hasAcc(id)?id:Object.keys(ACC.list).find(k=>ACC.list[k].email===id);
+const newSalt=()=>b64(crypto.getRandomValues(new Uint8Array(16)));
+function showAcc(mode){
+  if(mode===true)mode='new';else if(!mode)mode='login';
   let d=$('acc');if(!d){d=document.createElement('div');d.id='acc';document.body.appendChild(d);
     ['keydown','keyup','mousedown','mouseup','click','wheel'].forEach(t=>d.addEventListener(t,e=>{e.stopPropagation();if(t==='keydown'&&e.key==='Enter'&&e.target.tagName==='INPUT')d.querySelector('.go').click();if(t==='keydown'&&e.key==='Escape')d.remove()}))}
-  const inp=(id,l,t,m)=>'<input id="'+id+'" type="'+t+'" maxlength="'+m+'" placeholder="'+l+'" aria-label="'+l+'">';
-  d.innerHTML='<div><h2>'+(isNew?'Create account':'Log in')+'</h2>'+(ACC.cur?'<span>Signed in as: '+ACC.cur+'</span>':'')+
-    inp('au','Username (a-z, 0-9, _)','text',16)+inp('ap','Password (at least 6 characters)','password',64)+(isNew?inp('an','Display name','text',14):'')+
-    '<p role="alert" id="ae"></p><button class="go">'+(isNew?'Create account':'Log in')+'</button><button id="asw">'+(isNew?'Have an account? Log in':'Create new account')+'</button>'+
-    '<button id="ag">'+(ACC.cur?'Log out':'Close')+'</button>'+(ACC.cur?'<button id="ax">Close</button>':'')+'<small>Accounts are saved in this browser only. Passwords cannot be recovered.</small></div>';
+  const me=ACC.cur&&ACC.list[ACC.cur];
+  if(me&&mode==='login'&&!me.qh)mode='link'; // tài khoản cũ: thêm Gmail + câu hỏi khôi phục
+  const inp=(id,l,t,m,v)=>'<input id="'+id+'" type="'+t+'" maxlength="'+m+'" placeholder="'+l+'" aria-label="'+l+'"'+(v?' value="'+v+'"':'')+'>';
+  const qa='<select id="aq" aria-label="Recovery question">'+HOBBY_Q.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select>'+inp('aa','Your answer (needed to recover)','text',40);
+  const TITLE={login:'Log in',new:'Create account',forgot:'Recover account',link:'Secure your account'},GO={login:'Log in',new:'Create account',forgot:'Reset password',link:'Save'};
+  d.innerHTML='<div><h2>'+TITLE[mode]+'</h2>'+(me?'<span>Signed in as: '+(me.email||ACC.cur)+'</span>':'')+
+    (mode==='login'?inp('au','Gmail','email',64)+inp('ap','Password','password',64):
+     mode==='new'?inp('au','Gmail (name@gmail.com)','email',64)+inp('ap','Password (at least 6 characters)','password',64)+inp('an','Display name','text',14)+qa:
+     mode==='forgot'?inp('au','Gmail','email',64)+'<span id="aqt"></span>'+inp('aa','Your answer','text',40)+inp('ap','New password (at least 6 characters)','password',64):
+     inp('au','Gmail (name@gmail.com)','email',64,me.email||(GMAIL_RE.test(ACC.cur)?ACC.cur:''))+inp('ap','Current password','password',64)+qa)+
+    '<p role="alert" id="ae"></p><button class="go">'+GO[mode]+'</button>'+
+    (mode==='login'?'<button id="af">Forgot password?</button><button data-m="new">Create new account</button>':mode!=='link'?'<button data-m="login">Back to log in</button>':'')+
+    '<button id="ag">'+(me?'Log out':'Close')+'</button>'+(me?'<button id="ax">Close</button>':'')+
+    '<small>Accounts are saved in this browser, on this web address only. Another device or address needs a new account.</small></div>';
   const q=x=>d.querySelector(x),err=m=>q('#ae').textContent=m;
-  q('#asw').onclick=()=>showAcc(!isNew);
+  d.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>showAcc(x.dataset.m));
+  if(q('#af'))q('#af').onclick=()=>{const v=q('#au').value;showAcc('forgot');$('au').value=v;$('au').oninput()};
   if(q('#ax'))q('#ax').onclick=()=>d.remove();
   q('#ag').onclick=()=>{const out=!!ACC.cur;ACC.cur=null;ACC.guest=true;saveACC();if(out){CFG.name='Player';saveCfg();location.reload()}else d.remove()};
+  const uid=()=>q('#au').value.trim().toLowerCase();
+  if(mode==='forgot')q('#au').oninput=()=>{const k=findAcc(uid()),a=k&&ACC.list[k];q('#aqt').textContent=a&&a.qh?HOBBY_Q[a.q]:''};
+  let busy=false;
   q('.go').onclick=async()=>{
-    const u=q('#au').value.trim().toLowerCase(),p=q('#ap').value;
+    if(busy)return;busy=true;err('');
+    const u=uid(),p=q('#ap').value;
     try{
-      if(isNew){
-        const n=q('#an').value.replace(/[<>&"']/g,'').trim();
-        if(!/^[a-z0-9][a-z0-9_]{2,15}$/.test(u))return err('Username must be 3–16 characters: a-z, 0-9, _');
-        if(hasAcc(u))return err('This username is already taken.');
+      if(mode==='login'){
+        const k=findAcc(u);
+        if(!k)return err('No account for this Gmail in this browser. Create one first.');
+        if(await passHash(p,ACC.list[k].salt)!==ACC.list[k].hash)return err('Wrong password. Use "Forgot password?" to reset it.');
+        ACC.cur=k;ACC.guest=false;saveACC();
+        if(!ACC.list[k].qh){busy=false;return showAcc('link')}
+      }else if(mode==='new'){
+        const n=q('#an').value.replace(/[<>&"']/g,'').trim(),ans=normAns(q('#aa').value);
+        if(!GMAIL_RE.test(u))return err('Enter a Gmail address, for example name@gmail.com');
+        if(findAcc(u))return err('This Gmail already has an account. Log in or recover it.');
         if(p.length<6)return err('Password must be at least 6 characters.');
         if(!n)return err('Please enter a display name.');
-        const salt=b64(crypto.getRandomValues(new Uint8Array(16))),hash=await passHash(p,salt);
+        if(ans.length<2)return err('Please answer the recovery question.');
+        const salt=newSalt(),qs=newSalt(),acc={salt,hash:await passHash(p,salt),disp:n,email:u,q:+q('#aq').value,qs,qh:await passHash(ans,qs)};
         // tài khoản đầu tiên nhận tiến độ đang có
         const old=localStorage.getItem('copycat2Save');
         if(!Object.keys(ACC.list).length&&old)localStorage.setItem('copycat2Save:'+u,old);
-        ACC.list[u]={salt,hash,disp:n};
-      }else if(!hasAcc(u)||await passHash(p,ACC.list[u].salt)!==ACC.list[u].hash)return err('Wrong username or password.');
-      ACC.cur=u;ACC.guest=false;saveACC();location.reload();
+        ACC.list[u]=acc;ACC.cur=u;ACC.guest=false;saveACC();
+      }else if(mode==='forgot'){
+        const k=findAcc(u),a=k&&ACC.list[k];
+        if(!a)return err('No account for this Gmail in this browser.');
+        if(!a.qh)return err('This old account has no recovery question, so it cannot be recovered.');
+        const wait=Math.ceil(((a.lock||0)-Date.now())/1000);
+        if(wait>0)return err('Too many wrong answers. Try again in '+wait+' s.');
+        if(p.length<6)return err('New password must be at least 6 characters.');
+        if(await passHash(normAns(q('#aa').value),a.qs)!==a.qh){
+          a.fail=(a.fail||0)+1;if(a.fail>=5){a.fail=0;a.lock=Date.now()+60000}saveACC();return err('Wrong answer.')}
+        a.salt=newSalt();a.hash=await passHash(p,a.salt);a.fail=0;a.lock=0;ACC.cur=k;ACC.guest=false;saveACC();
+      }else{
+        const ans=normAns(q('#aa').value),other=findAcc(u);
+        if(!GMAIL_RE.test(u))return err('Enter a Gmail address, for example name@gmail.com');
+        if(other&&other!==ACC.cur)return err('This Gmail is already used by another account.');
+        if(await passHash(p,me.salt)!==me.hash)return err('Wrong current password.');
+        if(ans.length<2)return err('Please answer the recovery question.');
+        const qs=newSalt();Object.assign(me,{email:u,q:+q('#aq').value,qs,qh:await passHash(ans,qs)});saveACC();
+      }
+      location.reload();
     }catch(e){err('Could not save or encrypt. Open the game in Chrome or Firefox, outside private browsing.')}
+    finally{busy=false}
   };
 }
 // ---- PvP 1v1 unranked, P2P qua PeerJS (không tính ELO/thưởng) ----
@@ -8426,7 +8472,7 @@ function openChat(team){
     i.value='';i.hidden=true;i.blur()};
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-acc]'))showAcc(!ACC.cur&&!Object.keys(ACC.list).length)});
-if(ACC.cur)$('mlogin').textContent='👤 '+ACC.cur; // không tự bật màn đăng nhập, chỉ mở khi bấm nút
+if(ACC.cur)$('mlogin').textContent='👤 '+ACC.list[ACC.cur].disp; // không tự bật màn đăng nhập, chỉ mở khi bấm nút
 
 // ping: độ trễ mạng thật, đo mỗi 3 giây khi đang trong trận
 {const el=document.createElement('div');el.id='ping';el.className='hud';$('stage').appendChild(el);
@@ -9048,7 +9094,9 @@ let peer,up,cons=[],on=false,host=true,fmt='5v5',mode='casual',me={t:0,i:0},huma
 const card=(k,v,ic,n,d,on)=>'<button data-'+k+'="'+v+'" class="mc'+(on?' on':'')+'"><i>'+ic+'</i><b>'+n+'</b><small>'+d+'</small></button>';
 let gm='pve';
 window.mpUI=()=>'<div id="gmtabs" data-s="'+gm+'">'+[['pve','🤖 PvE · Đấu bot'],['pvp','🌐 PvP · Online']].map(t=>'<button data-gm="'+t[0]+'" aria-pressed="'+(gm===t[0])+'">'+t[1]+'</button>').join('')+'</div><div id="pvpbox"><h4>Multiplayer · Chế độ</h4><div class="mcs">'+[['casual','💣','Unranked','Đặt và gỡ bom'],['ranked','🏆','Ranked','Tính ELO FACEIT'],['dm','⚔️','Team Deathmatch','Hạ gục đội bạn'],['gg','🔫','Gun Game','Mỗi mạng một súng mới']].map(m=>card('mpm',m[0],m[1],m[2],m[3],mode===m[0])).join('')+'</div><h4>Thể thức</h4><div class="mcs">'+[['5v5','👥','5v5','Tối đa 10 người'],['1v1','🤺','1v1','Đấu tay đôi'],['coop','🤝','Co-op','Cả đội đấu bot'],['multi','🤖','Multisolo','1+4 bot mỗi bên']].map(f=>card('mpf',f[0],f[1],f[2],f[3],fmt===f[0])).join('')+'</div><button id="mpfind" data-mp="find">'+(searching?'✖ Huỷ tìm trận':'🔍 Tìm trận')+'</button><div id="mpacts"><button data-mp="host">Tạo phòng</button><button data-mp="join">Vào phòng</button><button data-mp="go">▶ Bắt đầu (chủ phòng)</button></div><div id="mpsay">'+msg+'</div></div>';
-const say=t=>{msg=t;const e=document.getElementById('mpsay');e?e.textContent=t:t&&!searching&&alert(t)};
+const say=t=>{msg=t;const e=document.getElementById('mpsay');if(e)e.textContent=t;if(t&&!searching&&(!e||(started&&!gameOver)))showMsg(clean(t,90),3000)};
+const clean=(v,n=16)=>String(v==null?'':v).replace(/[<>&"'`]/g,'').slice(0,n);
+const myName=()=>clean(CFG.name||'Player');
 const send=(c,m)=>c&&c.open&&c.send(m),all=m=>cons.forEach(c=>send(c,m));
 const sideOf=t=>host?(t?(side==='T'?'CT':'T'):side):null;
 const stat=(t,i)=>t!==me.t?ROS.en[i]:ROS.me[i===me.i?0:i<me.i?i+1:i];
@@ -9062,8 +9110,9 @@ function start(){
   stopSearch();
   humans=[{t:0,i:0}];me=humans[0];
   cons.forEach((c,k)=>{const t=fmt==='coop'?0:(k+1)%2;c.h={t,i:humans.filter(h=>h.t===t).length,c};humans.push(c.h)});
-  const list=humans.map(h=>({t:h.t,i:h.i}));
-  cons.forEach(c=>send(c,{t:'go',fmt,mode,map:CURMAP,me:{t:c.h.t,i:c.h.i},humans:list}));
+  const list=humans.map(h=>({t:h.t,i:h.i,n:h.c?h.c.nm:myName()}));
+  cons.forEach(c=>{c.seen=performance.now();send(c,{t:'go',fmt,mode,map:CURMAP,opt:[CFG.ggN,CFG.tdmBy,CFG.tdmKill,CFG.tdmMin],me:{t:c.h.t,i:c.h.i},humans:list})});
+  humans=list.map((h,k)=>Object.assign(humans[k],{n:h.n}));
   begin();
 }
 // Tìm trận: thử vào lần lượt các phòng công khai, phòng nào chưa có chủ thì mình làm chủ
@@ -9073,7 +9122,7 @@ function find(){
   const alive=()=>g===seq&&searching;
   timer=setInterval(()=>{
     if(!alive())return;
-    if(started&&!on)return reset('Đã huỷ tìm trận');
+    if(started&&!gameOver&&!on)return reset('Đã huỷ tìm trận');
     sec++;
     if(host&&cons.length){full=full||sec;const need=MAX[fmt]-1-cons.length,left=30-(sec-full);
       if(need<=0||left<=0)return start();say('Đã có '+(cons.length+1)+'/'+MAX[fmt]+' người · bắt đầu sau '+left+'s')}
@@ -9087,7 +9136,7 @@ function find(){
       if(!alive())return;
       const c=p.connect(id,{reliable:true});
       wait=setTimeout(()=>move(()=>tryRoom(n+1)),8000);
-      c.on('open',()=>{clearTimeout(wait);up=c});
+      c.on('open',()=>{clearTimeout(wait);up=c;send(c,{t:'hi',n:myName()})});
       c.on('data',m=>{if(g!==seq)return;if(m&&m.t==='go'){done=true;stopSearch()}onGuest(m)});
       c.on('close',()=>{if(g!==seq)return;if(on)return reset('Mất kết nối');move(()=>setTimeout(()=>tryRoom(n+1),500))});
     });
@@ -9103,34 +9152,41 @@ function find(){
 function reset(t){seq++;stopSearch();on=false;window.MPON=false;peer&&peer.destroy();peer=null;cons=[];up=null;if(t)say(t)}
 function strip(){
   if(fmt!=='1v1')return;
-  for(const a of [bots,mates])for(let k=a.length;k--;){const b=a[k],q=slotOf(b);if(q&&!isH(q.t,q.i)){b.st.alive=false;b.g.parent&&b.g.parent.remove(b.g);a.splice(k,1)}}
+  for(const a of [bots,mates])for(let k=a.length;k--;){const b=a[k],q=slotOf(b);if(q&&!isH(q.t,q.i)){b.st.alive=false;b.st.lo=null;b.g.parent&&b.g.parent.remove(b.g);a.splice(k,1)}}
   if(host&&side!=='T'&&B.holder&&B.holder!=='me'&&B.holder!=='drop'&&!bots.concat(mates).includes(B.holder))B.holder=ent(1,0);
   if(host&&side==='T'&&!B.planted){B.holder='me';P.c4=true}
 }
-function begin(){on=true;window.MPON=true;mmMode=mode;allow=true;startMatch(host||!me.t?'T':'CT');allow=false;strip()}
-function flag(c,why){c.warn=(c.warn||0)+1;if(c.warn>=8){send(c,{t:'kick',why});setTimeout(()=>c.close(),200)}}
+function begin(){
+  on=true;window.MPON=true;mmMode=mode;lastHit=performance.now();allow=true;startMatch(host||!me.t?'T':'CT');allow=false;strip();
+  for(const h of humans)if(h.n&&!(h.t===me.t&&h.i===me.i))stat(h.t,h.i).nm=h.n;
+}
+function flag(c,why){const now=performance.now();c.warn=Math.max(0,(c.warn||0)-(now-(c.wt||now))/5000)+1;c.wt=now;if(c.warn>=8){send(c,{t:'kick',why});setTimeout(()=>c.close(),200)}}
 function join(c){
-  c.on('open',()=>{if(on||cons.length+1>=MAX[fmt])return c.close();cons.push(c);say('Người chơi: '+(cons.length+1)+'/'+MAX[fmt])});
-  c.on('data',m=>onHost(c,m));
-  c.on('close',()=>{cons=cons.filter(x=>x!==c);humans=humans.filter(h=>h!==c.h);say('Một người đã thoát')});
+  c.on('open',()=>{if(on||cons.length+1>=MAX[fmt])return c.close();cons.push(c);c.seen=performance.now();say('Người chơi: '+(cons.length+1)+'/'+MAX[fmt])});
+  c.on('data',m=>{c.seen=performance.now();if(m&&m.t==='hi'){c.nm=clean(m.n)||'Player';return}onHost(c,m)});
+  c.on('close',()=>{if(!cons.includes(c))return;cons=cons.filter(x=>x!==c);humans=humans.filter(h=>h!==c.h);
+    if(on&&!cons.length)reset('Đối thủ đã thoát · bot thay thế');else say('Một người đã thoát')});
 }
 function damage(q,d,p,h,by){
   if(q.t===me.t&&q.i===me.i){hurt(d,p,by,undefined,h);return}
+  const bs=slotAny(by);
   const e=ent(q.t,q.i);if(!e)return;e.by=by;
   const hm=humans.find(x=>x.t===q.t&&x.i===q.i);
-  if(hm)send(hm.c,{t:'dmg',d,p,h});else baseHit(e,d,p,'B',P.x,P.z,undefined,by,h);
+  if(hm)send(hm.c,{t:'dmg',d,p,h,by:bs});else baseHit(e,d,p,'B',P.x,P.z,undefined,by,h);
 }
 const num=(...a)=>a.every(Number.isFinite);
+const slotAny=r=>{if(r)for(let t=0;t<2;t++)for(let i=0;i<5;i++)if(stat(t,i)===r)return[t,i];return null};
 function onHost(c,m){
   const h=c.h;if(!on||!h||!m)return;const e=ent(h.t,h.i),now=performance.now();if(!e)return;
   if(m.t==='pos'){
     if(!num(m.x,m.y,m.z,m.r,m.hp))return flag(c,'dữ liệu lỗi');
-    if(h.last){const d=Math.hypot(m.x-h.last.x,m.z-h.last.z);if(d<8&&d/Math.max(.05,(now-h.last.at)/1000)>15)flag(c,'speed hack')}
-    h.last={x:m.x,z:m.z,at:now};e.g.position.set(m.x,m.y,m.z);e.gy=m.y;e.g.rotation.y=m.r;
-    if(e.hp>0){if(m.hp<=0)baseHit(e,9999,1,'B',P.x,P.z,undefined,e.by);else e.hp=Math.min(e.hp,m.hp)}
+    if(m.n!==round)return;
+    if(h.last&&h.last.e===e){const d=Math.hypot(m.x-h.last.x,m.z-h.last.z);if(d<8&&d/Math.max(.05,(now-h.last.at)/1000)>15)flag(c,'speed hack')}
+    h.last={x:m.x,z:m.z,at:now,e};e.g.position.set(m.x,m.y,m.z);e.gy=m.y;e.g.rotation.y=m.r;
+    if(m.hp>0){e.live=true;e.hp=Math.min(e.hp,m.hp)}else if(e.live&&e.hp>0){e.shU=0;baseHit(e,9999,1,'B',P.x,P.z,undefined,e.by)}
   }else if(m.t==='hit'){
-    if(!num(m.d,m.p)||m.d<0||m.d>500||!(m.s&&(m.s.t===0||m.s.t===1)&&m.s.i>=0&&m.s.i<5))return flag(c,'sát thương bất thường');
-    h.hits=(h.hits||[]).filter(t=>now-t<1000);h.hits.push(now);if(h.hits.length>25)return flag(c,'rapid fire');
+    if(!num(m.d,m.p)||m.d<0||m.d>10000||!(m.s&&(m.s.t===0||m.s.t===1)&&m.s.i>=0&&m.s.i<5))return flag(c,'sát thương bất thường');
+    h.hits=(h.hits||[]).filter(t=>now-t<1000);h.hits.push(now);if(h.hits.length>90)return flag(c,'rapid fire');
     if(e.hp>0)damage(m.s,m.d,m.p,!!m.h,e.st);
   }else if(m.t==='plant'||m.t==='defuse'){
     const x=m.t==='plant'?m.x:B.x,z=m.t==='plant'?m.z:B.z,s=sideOf(h.t),near=h.last&&Math.hypot(h.last.x-x,h.last.z-z)<4;
@@ -9140,21 +9196,40 @@ function onHost(c,m){
   }
 }
 function onGuest(m){
-  if(m.t==='go'){if(m.map!==CURMAP)return reset('Khác map: hãy chọn cùng map với chủ phòng rồi vào lại');({fmt,mode,me,humans}=m);begin();return}
-  if(m.t==='kick')return reset('Bị ngắt: '+m.why);
+  lastHit=performance.now();
+  if(m.t==='go'){
+    if(!MAPS[m.map])return reset('Map không tồn tại: hãy tải lại trang');
+    if(m.map!==CURMAP){loadMap(m.map);SV.map=m.map;saveSV()}
+    [CFG.ggN,CFG.tdmBy,CFG.tdmKill,CFG.tdmMin]=m.opt;({fmt,mode,me}=m);humans=m.humans.map(h=>({t:h.t,i:h.i,n:clean(h.n)}));begin();return}
+  if(m.t==='kick')return reset('Bị ngắt: '+clean(m.why,40));
   if(!on)return;
-  if(m.t==='dmg'){const by=m.by;hurt(m.d,m.p,by,undefined,m.h)}
-  else if(m.t==='round'){clearTimeout(nextRoundT);if(halfFn){halfFn();halfFn=null}dead=false;baseStart();strip()}
+  if(m.t==='dmg'){const by=m.by?stat(m.by[0],m.by[1]):null;hurt(m.d,m.p,by,undefined,m.h)}
+  else if(m.t==='round'){if(m.n===round)return;clearTimeout(nextRoundT);if(halfFn){halfFn();halfFn=null}dead=false;baseStart();strip()}
   else if(m.t==='end')baseEnd(m.w,m.txt,m.bonus);
   else if(m.t==='snap'){
-    for(const [t,i,x,y,z,r,hp,k,d,a] of m.e){
-      const s=stat(t,i);s.k=k;s.d=d;s.a=a;
-      if(t===me.t&&i===me.i)continue;const e=ent(t,i);if(!e)continue;
-      e.g.position.set(x,y,z);e.gy=y;e.g.rotation.y=r;
-      if(e.hp>0){if(hp<=0)baseHit(e,9999,1,'B',P.x,P.z);else e.hp=hp}
+    for(const [t,i,x,y,z,r,hp,k,d,a,kb] of m.e){
+      const s=stat(t,i),self=t===me.t&&i===me.i;if(!s)continue;
+      if(!self){
+        let e=ent(t,i);
+        if(hp>0){
+          if(!e&&ARC&&!s.alive){arcBot(s);e=ent(t,i)}
+          if(e){e.g.position.set(x,y,z);e.gy=y;e.g.rotation.y=r;e.hp=hp}
+        }else{
+          if(e){e.shU=0;botDown(e,kb?stat(kb[0],kb[1]):null)}
+          if(ARC){s.alive=false;s.rt=99}
+        }
+      }
+      s.k=k;s.d=d;s.a=a; // số liệu của máy chủ là chuẩn
     }
-    if(m.b[0]&&!B.planted)basePlant(m.b[1],m.b[2],false);
-    if(m.b[0])B.t=m.b[3];else P.c4=!!m.b[4]&&m.b[4].t===me.t&&m.b[4].i===me.i;
+    const [planted,bx,bz,bt,carrier,drop]=m.b;
+    if(planted){if(!B.planted)basePlant(bx,bz,false);B.t=bt}
+    else{
+      const mine=!!carrier&&carrier[0]===me.t&&carrier[1]===me.i,dr=bombDrop();
+      if(mine!==!!P.c4){P.c4=mine;gunLook();hud()}
+      B.holder=mine?'me':carrier?ent(carrier[0],carrier[1])||null:drop?'drop':null;
+      if(drop&&!dr)addDrop({bomb:true},drop[0],drop[1]);else if(!drop&&dr){scene.remove(dr.m);drops.splice(drops.indexOf(dr),1)}
+    }
+    if(ARC){if(m.left!=null)ARC.left=m.left;if(ARC.m==='gg'&&!dead&&ggLv(ROS.me[0].k)!==ARC.lv){ARC.lv=ggLv(ROS.me[0].k);ggGive()}}
   }
 }
 const baseHit=hitBot,baseBot=updateBot,baseStart=startRound,baseEnd=endRound,basePlant=plantBomb;
@@ -9166,22 +9241,46 @@ hitBot=function(b,d,p,own,x,z,src,who,h){
   return baseHit.apply(this,arguments);
 };
 updateBot=function(b){if(on){const q=slotOf(b);if(!host||q&&isH(q.t,q.i))return}return baseBot.apply(this,arguments)};
-startRound=function(){if(on&&!host&&!allow)return;const r=baseStart.apply(this,arguments);if(on){strip();if(host)all({t:'round'})}return r};
+startRound=function(){if(on&&!host&&!allow)return;const r=baseStart.apply(this,arguments);if(on){strip();ROS.me.concat(ROS.en).forEach(x=>x.kb=null);if(host)all({t:'round',n:round})}return r};
+const baseDown=botDown,baseDie=playerDown;
+botDown=function(b,killer){if(on&&host&&b.st)b.st.kb=slotAny(killer);return baseDown.apply(this,arguments)};
+playerDown=function(att){if(on&&host)ROS.me[0].kb=slotAny(att);return baseDie.apply(this,arguments)};
 endRound=function(w,txt,bonus){if(on){if(!host){if(/defused/.test(txt)&&B.planted)send(up,{t:'defuse'});return}if(!roundOver)all({t:'end',w,txt,bonus})}return baseEnd.apply(this,arguments)};
 plantBomb=function(x,z,byP){if(on&&!host&&byP)send(up,{t:'plant',x,z});return basePlant.apply(this,arguments)};
-setInterval(()=>{
+function sync(){
   if(!on)return;
   if(!started)return reset('Đã rời trận');
+  if(gameOver){ // hết trận: chờ gói kết quả tới nơi rồi đóng phòng
+    on=false;window.MPON=false;const g=seq;setTimeout(()=>{if(g===seq)reset()},3000);return}
+  const now=performance.now();
+  if(host){for(const c of cons.slice())if(now-c.seen>15000){c.close();cons=cons.filter(x=>x!==c);if(!cons.length)return reset('Đối thủ mất kết nối · bot thay thế')}}
+  else if(now-lastHit>15000)return reset('Mất kết nối với chủ phòng');
   const hp=dead?0:P.hp;
-  if(!host)return send(up,{t:'pos',x:P.x,y:P.y||0,z:P.z,r:yaw+Math.PI,hp});
+  if(!host)return send(up,{t:'pos',n:round,x:P.x,y:P.gy+(P.y||0),z:P.z,r:yaw+Math.PI,hp});
+  for(const h of humans){ // người chơi phe T đi qua bom rơi thì nhặt
+    if(!h.c||B.planted||B.holder!=='drop')continue;
+    const e=ent(h.t,h.i),d=bombDrop();if(e&&d&&e.team==='T'&&!(d.t>0)&&Math.hypot(e.g.position.x-d.x,e.g.position.z-d.z)<1.2)takeBomb(e);
+  }
   const e=[];let carrier=null;
   for(let t=0;t<2;t++)for(let i=0;i<5;i++){
-    const s=stat(t,i),self=t===me.t&&i===me.i,b=self?null:ent(t,i);if(!self&&!b)continue;
-    if(self?B.holder==='me':B.holder===b)carrier={t,i};
-    e.push(self?[t,i,P.x,P.y||0,P.z,yaw+Math.PI,hp,s.k,s.d,s.a]:[t,i,b.g.position.x,b.gy||0,b.g.position.z,b.g.rotation.y,b.hp,s.k,s.d,s.a]);
+    const s=stat(t,i);if(!s)continue;
+    const self=t===me.t&&i===me.i,b=self?null:ent(t,i);
+    if(self?B.holder==='me':b&&B.holder===b)carrier=[t,i];
+    e.push(self?[t,i,P.x,P.gy+(P.y||0),P.z,yaw+Math.PI,hp,s.k,s.d,s.a,s.kb]:b?[t,i,b.g.position.x,b.gy||0,b.g.position.z,b.g.rotation.y,b.hp,s.k,s.d,s.a,null]:[t,i,0,0,0,0,0,s.k,s.d,s.a,s.kb||null]);
   }
-  all({t:'snap',e,b:[B.planted,B.x,B.z,B.t,carrier]});
-},50);
+  const dr=B.holder==='drop'&&bombDrop();
+  all({t:'snap',e,b:[B.planted,B.x||0,B.z||0,B.t,carrier,dr?[dr.x,dr.z]:null],left:ARC&&Number.isFinite(ARC.left)?ARC.left:null});
+}
+// Nhịp đồng bộ chạy trong Web Worker: chuyển tab không làm trận đứng hình
+window.mpLive=()=>on&&started&&!gameOver;
+let bg=performance.now();
+function tick(){
+  const t=performance.now(),dt=Math.min((t-bg)/1000,.25);bg=t;
+  if(document.hidden&&mpLive()){for(const k in keys)keys[k]=false;firing=false;for(let r=dt;r>0;r-=.05)update(Math.min(r,.05))}
+  sync();
+}
+try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));w.onmessage=tick}catch(e){setInterval(tick,50)}
+addEventListener('pagehide',()=>{peer&&peer.destroy()});
 document.addEventListener('click',ev=>{
   const el=ev.target.closest&&ev.target.closest('[data-mp],[data-mpm],[data-mpf],[data-gm]');if(!el)return;
   if(el.dataset.gm){gm=el.dataset.gm;el.parentNode.dataset.s=gm;el.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===el));return}
