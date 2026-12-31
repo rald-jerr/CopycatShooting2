@@ -9707,9 +9707,17 @@ function createRoom(){
   peer.on('connection',c=>{if(g===seq)join(c)});
   peer.on('error',x=>{if(g===seq&&!on&&!blip(hp,x))reset('Lỗi: '+x.type)});
 }
+// Mã lỗi: M = chưa tới được máy chủ tín hiệu, H = chủ phòng không trả lời, P = hai máy không nối trực tiếp được
+function diag(p,c){
+  if(!p.wasOpen)return 'Lỗi M: không tới được máy chủ tín hiệu PeerJS. Đổi mạng, tắt VPN/chặn quảng cáo.';
+  const pc=c&&c.peerConnection;
+  if(!pc||!pc.remoteDescription)return 'Lỗi H: chủ phòng không trả lời. Chủ phòng cần mở game ở màn hình phòng chờ.';
+  const types=d=>[...new Set((d&&d.sdp||'').match(/typ \w+/g)||[])].map(x=>x.slice(4)).join(',')||'không';
+  return 'Lỗi P: ICE='+pc.iceConnectionState+' | máy này: '+types(pc.localDescription)+' | chủ phòng: '+types(pc.remoteDescription);
+}
 function joinView(error,last){
   reset();host=false;
-  const d=lobbyBox('<h2>Vào phòng</h2><input id="lbin" maxlength="12" placeholder="Dán mã phòng" aria-label="Mã phòng" value="'+clean(last||'',12)+'"><p class="err">'+clean(error,80)+'</p><button id="lbjoin" class="go">Vào phòng</button><button id="lbx">Đóng</button>');
+  const d=lobbyBox('<h2>Vào phòng</h2><input id="lbin" maxlength="12" placeholder="Dán mã phòng" aria-label="Mã phòng" value="'+clean(last||'',12)+'"><p class="err">'+clean(error,200)+'</p><button id="lbjoin" class="go">Vào phòng</button><button id="lbx">Đóng</button>');
   d.querySelector('#lbx').onclick=closeLobby;
   d.querySelector('#lbin').focus();
   d.querySelector('#lbjoin').onclick=()=>{const v=d.querySelector('#lbin').value.trim().toLowerCase();if(/^[a-z0-9]{4,8}$/.test(v))joinRoom(v);else joinView('Mã phòng không hợp lệ',v)};
@@ -9719,7 +9727,7 @@ function joinRoom(code){
   lobbyBox('<h2>Đang kết nối…</h2><button id="lbx">Huỷ</button>').querySelector('#lbx').onclick=()=>reset();
   const p=peer=mkPeer();
   const fail=t=>{if(g===seq&&!on)joinView(t,code)};
-  const wait=setTimeout(()=>{if(g===seq&&!(up&&up.open))fail('Không nối được tới máy chủ phòng (mạng chặn P2P). Thử cùng wifi hoặc đổi mạng.')},25000);
+  const wait=setTimeout(()=>{if(g===seq&&!(up&&up.open))fail(diag(p,up))},25000);
   p.on('error',x=>{if(blip(p,x))return;clearTimeout(wait);fail(x.type==='peer-unavailable'?'Không tìm thấy phòng này':'Lỗi: '+x.type)});
   p.on('open',()=>{if(g!==seq)return;
     up=p.connect('cs2c-'+code,{reliable:true});
