@@ -9595,6 +9595,17 @@ function stkInsp(v,m,wk){
 <script>
 (()=>{
 const MAX={'1v1':2,'5v5':10,coop:5,multi:2},opt=(a,v)=>a.map(o=>'<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>').join('');
+// Máy chủ TURN: cần khi 2 người khác mạng (4G, wifi công ty/trường). Dán thông tin TURN của bạn vào đây, ví dụ:
+// {urls:['turn:HOST:80','turn:HOST:443?transport=tcp'],username:'USER',credential:'PASS'}
+const TURN=[];
+function mkPeer(id){
+  const o=TURN.length?{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},...TURN]}}:{};
+  const p=id?new Peer(id,o):new Peer(o);
+  p.on('open',()=>p.wasOpen=true);
+  p.on('disconnected',()=>setTimeout(()=>{if(!p.destroyed&&p.disconnected)p.reconnect()},1500));
+  return p;
+}
+const blip=(p,e)=>p.wasOpen&&!p.destroyed&&e.type==='network'; // rớt máy chủ tín hiệu tạm thời, sẽ tự nối lại
 let peer,up,cons=[],on=false,host=true,fmt='5v5',mode='casual',unrankedFmt='5v5',me={t:0,i:0},humans=[],allow=false,msg='',lastHit=0;
 const card=(k,v,ic,n,d,on)=>'<button data-'+k+'="'+v+'" class="mc'+(on?' on':'')+'"><i>'+ic+'</i><b>'+n+'</b><small>'+d+'</small></button>';
 let gm='pve';
@@ -9635,7 +9646,7 @@ function find(){
   },1000);
   const tryRoom=n=>{
     if(!alive())return;
-    peer&&peer.destroy();host=false;const id=key+'-'+(n%8),p=peer=new Peer();let done=false,wait;
+    peer&&peer.destroy();host=false;const id=key+'-'+(n%8),p=peer=mkPeer();let done=false,wait;
     const move=f=>{if(done||!alive())return;done=true;clearTimeout(wait);f()};
     p.on('open',()=>{
       if(!alive())return;
@@ -9648,9 +9659,9 @@ function find(){
     p.on('error',e=>move(()=>e.type==='peer-unavailable'?openRoom(n):reset('Lỗi: '+e.type)));
   };
   const openRoom=n=>{
-    peer&&peer.destroy();host=true;const p=peer=new Peer(key+'-'+(n%8));
+    peer&&peer.destroy();host=true;const p=peer=mkPeer(key+'-'+(n%8));
     p.on('connection',c=>{if(g===seq)join(c)});
-    p.on('error',e=>{if(!alive())return;e.type==='unavailable-id'?setTimeout(()=>tryRoom(n),700):reset('Lỗi: '+e.type)});
+    p.on('error',e=>{if(!alive()||blip(p,e))return;e.type==='unavailable-id'?setTimeout(()=>tryRoom(n),700):reset('Lỗi: '+e.type)});
   };
   tryRoom(0);
 }
@@ -9691,10 +9702,10 @@ function copyCode(inp,btn){
 function createRoom(){
   reset();host=true;const g=seq,code=Math.random().toString(36).slice(2,8);
   lobbyBox('<h2>Đang tạo phòng…</h2><button id="lbx">Huỷ</button>').querySelector('#lbx').onclick=()=>reset();
-  peer=new Peer('cs2c-'+code);
+  peer=mkPeer('cs2c-'+code);const hp=peer;
   peer.on('open',()=>{if(g!==seq)return;room=code;say('Mã phòng: '+code.toUpperCase());sendLobby()});
   peer.on('connection',c=>{if(g===seq)join(c)});
-  peer.on('error',x=>{if(g===seq&&!on)reset('Lỗi: '+x.type)});
+  peer.on('error',x=>{if(g===seq&&!on&&!blip(hp,x))reset('Lỗi: '+x.type)});
 }
 function joinView(error,last){
   reset();host=false;
@@ -9706,10 +9717,10 @@ function joinView(error,last){
 function joinRoom(code){
   reset();host=false;const g=seq;room=code;
   lobbyBox('<h2>Đang kết nối…</h2><button id="lbx">Huỷ</button>').querySelector('#lbx').onclick=()=>reset();
-  const p=peer=new Peer();
+  const p=peer=mkPeer();
   const fail=t=>{if(g===seq&&!on)joinView(t,code)};
-  const wait=setTimeout(()=>{if(g===seq&&!(up&&up.open))fail('Không kết nối được, hãy thử lại')},15000);
-  p.on('error',x=>{clearTimeout(wait);fail(x.type==='peer-unavailable'?'Không tìm thấy phòng này':'Lỗi: '+x.type)});
+  const wait=setTimeout(()=>{if(g===seq&&!(up&&up.open))fail('Không nối được tới máy chủ phòng (mạng chặn P2P). Thử cùng wifi hoặc đổi mạng.')},25000);
+  p.on('error',x=>{if(blip(p,x))return;clearTimeout(wait);fail(x.type==='peer-unavailable'?'Không tìm thấy phòng này':'Lỗi: '+x.type)});
   p.on('open',()=>{if(g!==seq)return;
     up=p.connect('cs2c-'+code,{reliable:true});
     up.on('open',()=>{clearTimeout(wait);say('Đã vào phòng');send(up,{t:'hi',n:myName()})});
