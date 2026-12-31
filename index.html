@@ -611,10 +611,10 @@ button.cc b{color:#ffd35a;font-size:13px}
   <div id="mm">
     <div class="mtop">
       <div class="mver"></div>
-      <div class="mlogo">COPYCAT SHOOTING<i> 2</i></div>
+      <div class="mlogo">COPYCAT SHOOTING<i> 2</i> <small style="font-size:11px;font-style:normal;opacity:.6">v0.02</small></div>
       <div class="mright"><div class="coin"><span>$</span><b id="mmcoin">0</b><span>💎</span><b id="mmgem">0</b><button id="mplus">+</button></div><button class="gear" id="mgear" title="Settings">⚙</button><button class="gear" id="mmfs" title="Fullscreen">⛶</button><button class="accb" id="mlogin" data-acc="1">Log in</button></div>
     </div>
-    <div class="mnav" id="mnav"><button data-t="home">PLAY</button><button data-t="inv">INVENTORY</button><button data-t="shop">CRATES</button><button data-t="skins">MARKET</button><button data-t="stats">STATS</button><button data-t="map">MAP OVERVIEW</button><button id="cmbtn">CUSTOM MAP</button></div>
+    <div class="mnav" id="mnav"><button data-t="home">PLAY</button><button data-t="inv">INVENTORY</button><button data-t="shop">CRATES</button><button data-t="skins">MARKET</button><button data-t="stats">STATS</button><button data-t="map">MAP OVERVIEW</button><button data-t="devlog">DEVLOG</button><button id="cmbtn">CUSTOM MAP</button></div>
     <div class="mpage" id="mmc"></div>
   </div>
   <div id="ts" class="off">
@@ -2796,8 +2796,9 @@ function botSaving(b){
   if(b.team==='CT'&&B.planted&&B.t<(b.kit?5:10)-(b.df||0)+Math.max(0,Math.hypot(B.x-b.g.position.x,B.z-b.g.position.z)-2)/4)return true;
   if(b.svN)return true;
   const my=aliveN(b.team),en=aliveN(b.team==='T'?'CT':'T');
-  if(my>2||en-my<2)return false;
-  if(b.svR===undefined)b.svR=Math.random()<.8;
+  const star=saveForStar(b); // giữ súng cho đồng đội mạnh: chịu save sớm hơn
+  if(star?(my>3||en-my<1):(my>2||en-my<2))return false;
+  if(b.svR===undefined)b.svR=star||Math.random()<.8;
   return b.svN=b.svR;
 }
 function saveSpot(b){
@@ -3628,6 +3629,41 @@ function shareGuns(list,team){
     rb.st.mn-=price;pb.st.lo.pr=k;botRefit(pb);
   });
 }
+// ===== Save súng cho đồng đội mạnh =====
+// phong độ trong trận: mạng, hỗ trợ, sát thương, số lần chết (tính trên mỗi round)
+const form=r=>(r.k+.4*r.a+(r.dmg||0)/100-.5*r.d)/Math.max(1,r.rd);
+const FORM_GAP=.15,gunPrice=k=>k&&WDEF[k]?WDEF[k].price:0;
+// khẩu k của g có đáng chuyền cho r không: r chơi tốt hơn hẳn, đang cầm súng kém hơn và không đủ tiền tự mua
+function worthGiving(g,r,k){
+  if(r===g||form(r)<form(g)+FORM_GAP)return false;
+  if(k==='awp'&&styleOf(g.nm).role==='awp')return false; // AWPer giữ AWP của mình
+  const me=r===ROS.me[0],own=me?(P.slots[0]&&P.slots[0].k):(r.lo&&r.lo.pr),money=me?P.money:(r.mn||0);
+  return gunPrice(own)<=gunPrice(k)-400&&money<gunPrice(k)+650;
+}
+// đầu round, trước khi mua: bot sống sót chuyền súng đã giữ; trả về súng cần đặt cạnh người chơi
+function passSaved(){
+  const forMe=[];
+  if(round<2||isTDM()||isGG()||KR.on)return forMe;
+  for(const list of [ROS.me,ROS.en]){
+    const got=new Set();
+    const givers=list.filter(r=>r!==ROS.me[0]&&r.lo&&r.lo.pr).sort((a,b)=>gunPrice(b.lo.pr)-gunPrice(a.lo.pr));
+    for(const g of givers){
+      if(got.has(g))continue;
+      const k=g.lo.pr,r=list.filter(x=>!got.has(x)&&worthGiving(g,x,k)).sort((a,b)=>form(b)-form(a))[0];
+      if(!r)continue;
+      got.add(r);
+      if(r===ROS.me[0]){forMe.push({k,from:g.nm});g.lo.pr=null}
+      else{const lo=r.lo||(r.lo={pr:null,pi:list===ROS.me?(side==='T'?'glock':'usp'):(side==='T'?'usp':'glock'),ar:0,hm:false,kit:false,nd:[]}),old=lo.pr;lo.pr=k;g.lo.pr=old} // đổi súng cho nhau
+      if(list===ROS.me)chatLine('[Team] 🎙 '+g.nm+': '+(r===ROS.me[0]?'I saved the '+WDEF[k].n+' for you':r.nm+', take my '+WDEF[k].n));
+    }
+  }
+  return forMe;
+}
+// có đồng đội mạnh hơn đang cần khẩu súng này không (bot sẽ giữ súng kỹ hơn)
+function saveForStar(b){
+  const k=b.lo&&b.lo.pr,list=b.mate?ROS.me:ROS.en;
+  return gunPrice(k)>=2700&&!!b.st&&list.some(r=>worthGiving(b.st,r,k));
+}
 function checkElim(){
   if(TR||B.blasting)return; // đang nổ bom: kết quả round do bom quyết định
   const n=t=>bots.concat(mates).filter(x=>x.team===t).length+(!dead&&side===t?1:0);
@@ -4036,6 +4072,7 @@ function startRound(){
   bots.concat(mates).forEach(b=>scene.remove(b.g));bots=[];mates=[];
   ROS.me.slice(1).concat(ROS.en).forEach(r=>{if(!r.alive)r.lo=null});
   ROS.me[0].alive=true;P.dmgBy=null;P.asT=null;P.flA=null;
+  const forMe=passSaved();
   const s0=Math.random()<.5?0:1;
   const tmE=teamMode(ROS.en),tmM=teamMode(ROS.me.slice(1));
   if(tmM!=='full')note=(note?note+' · ':'')+'Teammate: '+(tmM==='eco'?'eco (saving money)':'force-buy');
@@ -4054,6 +4091,7 @@ function startRound(){
   if(tmE!=='eco')shareGuns(bots,et);if(tmM!=='eco')shareGuns(mates,side);
   B.holder=side==='T'?'me':bots[0];
   P.hp=100;reloadT=0;clearUtil();gunLook();
+  forMe.forEach((g,i)=>{const w=mk(g.k);addDrop({w},P.x-Math.sin(yaw)*(1.4+i*.6),P.z-Math.cos(yaw)*(1.4+i*.6))}); // đặt sau clearUtil để không bị dọn mất
 
   buyT=20;frz=15;wlk=0;shopCat=null;shopOpen=false;if(bought.length)prevBought=bought;bought=[];buyLog=[];P.slots.forEach(s=>s&&(s.res=WDEF[s.k].res,s.ammo=s.mag));renderShop();
   showMsg((note?note+' · ':'')+(side==='T'?'You have the bomb — plant at site A or B':'Defend the bombsites — stop the attackers'),2600);note='';
@@ -7776,6 +7814,24 @@ document.addEventListener('click',e=>{
 .mver .bc .bce{margin-top:8px;width:100%}
 .mver .bc textarea{box-sizing:border-box;width:100%;margin-top:8px;resize:none;background:#0b1018;color:#fff;border:1px solid #58657a;border-radius:6px;padding:6px;font:inherit}
 .mver .bcb{display:flex;gap:6px;margin-top:6px}.mver .bcb button{flex:1}`;document.head.appendChild(st)}
+// ===== DEVLOG: bản mới thêm một mục ở ĐẦU mảng =====
+const DEVLOG=[
+  {v:'0.02',date:'31/12/2026',title:'Saving guns for the team',items:[
+    ['Passing saved guns','A bot that survives with a gun can hand it to a teammate who is playing better and cannot afford it, including you.'],
+    ['Smarter saving','Bots holding an expensive gun save it earlier when a stronger teammate needs it.']
+  ]},
+  {v:'0.01',date:'31/12/2026',title:'First logged version',items:[
+    ['Modes','5v5 bomb defusal (Unranked, Ranked, Exhibition), Team Deathmatch, Gun Game, and an online PvP tab.'],
+    ['Maps','Horus, Blizzard, Wreckage, Industry, Jungle and Mold, a training range, plus Custom Map and Map Overview.'],
+    ['Collection','Inventory, crates, market and stickers.'],
+    ['Profile','Player card, match stats and ranked rating.']
+  ]}
+];
+function mmDevlog(){
+  return '<h2 class="mh2">DEVLOG</h2>'+DEVLOG.slice(0,1).map(e=>'<section style="max-width:760px;margin:0 auto 14px;padding:16px 18px;background:#111722e6;border:1px solid #2b3648;border-radius:12px;color:#eef2f8;text-align:left;font:14px/1.55 system-ui,sans-serif">'+
+    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:18px;color:#f2c85b">v'+e.v+' · '+e.title+'</b><span style="color:#8a96a8">'+e.date+'</span></div>'+
+    '<ul style="margin:10px 0 0;padding-left:18px">'+e.items.map(i=>'<li><b>'+i[0]+':</b> '+i[1]+'</li>').join('')+'</ul></section>').join('');
+}
 function mmRender(tab){
   if(spinning)return;
   mmTab=tab||mmTab;sellArm='';sellMsg='';selMode=false;picked.clear();
@@ -7783,7 +7839,7 @@ function mmRender(tab){
   const mm=$('mm');mm.classList.toggle('page',mmTab!=='home');
   menuOn=mmTab==='home'&&!mm.classList.contains('off');
   bioCard();
-  $('mmc').innerHTML=mmTab==='home'?mmHome():'<div class="pgc mmc"'+(mmTab==='map'?' style="max-width:1320px"':'')+'>'+(mmTab==='shop'?mmSkin():mmTab==='skins'?mmMarket():mmTab==='stats'?mmStats():mmTab==='map'?mmMap():mmInv())+'</div>';
+  $('mmc').innerHTML=mmTab==='home'?mmHome():'<div class="pgc mmc"'+(mmTab==='map'?' style="max-width:1320px"':'')+'>'+(mmTab==='shop'?mmSkin():mmTab==='skins'?mmMarket():mmTab==='stats'?mmStats():mmTab==='map'?mmMap():mmTab==='devlog'?mmDevlog():mmInv())+'</div>';
   mmCoin();
   if(mmTab==='home')mmBuildChar(mmOut);
 }
