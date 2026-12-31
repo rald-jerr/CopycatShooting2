@@ -404,6 +404,7 @@ button{margin-top:10px;padding:12px 34px;font-size:18px;font-weight:700;border:0
 .mp .mlg{margin-right:6px}.mh2{display:flex;align-items:center;gap:12px}
 #ts{overflow:auto;padding:5vh 0 24px;background:rgba(10,13,18,.78)}#vt{display:flex;flex-direction:column;align-items:center;width:100%}#ts h2{text-align:center}
 .vcards{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:760px;padding:0 10px}
+@media(max-height:760px){#ts{padding-top:2vh}.vcards{max-width:min(1300px,100%)}}
 .vc{margin:0;width:170px;min-height:190px;padding:14px 8px;border-radius:10px;border:2px solid #fff2;background:#121821;color:#e6ebf2;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:var(--cur-p)}
 .vc:hover:not(:disabled){border-color:#7ac943;transform:translateY(-3px)}.vc:disabled{opacity:.75}.vc.win{border-color:#7ac943;background:#1b2a12;opacity:1}.vc.tie{border-color:#f2c85b;opacity:1}
 .vc h3{margin:2px 0 0;letter-spacing:2px;font-size:15px}.vc em{font-style:normal;font-size:11px;color:#9aa6b8;text-align:center}
@@ -1358,7 +1359,7 @@ const playMaps=()=>Object.keys(MAPS).filter(id=>!MAPS[id].hid);
 
 function clearMap(){
   for(const m of walls){scene.remove(m);if(m.geometry.dispose)m.geometry.dispose();if(m.material.dispose)m.material.dispose()}
-  for(const m of mapObjs){scene.remove(m);if(m.geometry.dispose)m.geometry.dispose();if(m.material.dispose)m.material.dispose()}
+  for(const m of mapObjs){scene.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose()})} // có vật là nhóm (bánh xe) nên phải duyệt cả con
   walls.length=0;aabbs.length=0;mapObjs.length=0;
 }
 // ---- Biển chỉ hướng site trên tường: đặt dọc đường đi từ spawn T/CT tới mỗi site, mũi tên chỉ hướng cần đi ----
