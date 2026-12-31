@@ -4337,7 +4337,7 @@ function hurt(d,pen,att,src,head){
   if(P.hp<=0){if(PV&&PV.on)pvDie();else playerDown(att,src,head)}
 }
 function shoot(){
-  skShot();trShot();const w=wp();w.ammo--;cd=w.rof;kick=0;mfT=.06;w.cyc=w.rof;recoilShot(w);
+  skShot();trShot();const w=wp();w.ammo--;cd=w.rof;P.snCd=w.k==='awp'||w.k==='ssg';kick=0;mfT=.06;w.cyc=w.rof;recoilShot(w);
   {const p0=pitch;pitch=Math.min(1.5,pitch+(P.pp||0));P.bp=(P.bp||0)+(pitch-p0)*RCL_BACK;P.by=(P.by||0)+(P.py||0)*RCL_BACK}yaw+=P.py||0;P.pp=P.py=0; // ngừng bắn thì tâm chỉ hồi một phần (đạn phát này đi theo hướng trước khi giật)
  hearSound(P.x,P.z,(w.k==='m4s'||w.k==='usp'||w.k==='mp5')?18:36);vm.rec=Math.min(isLMG(w)?2.6:1.5,vm.rec+(isLMG(w)?1.8:1));vm.insp=0;if(w.pel)vm.pump=.6;if(w.k==='awp'||w.k==='ssg')vm.bolt=.9;if(w.single)firing=false;
   gunSfx(w.k,w.snd);
@@ -5584,6 +5584,7 @@ function gunLook(){
   const km0=P.tzH?'taser':knifeModel(),ks=skinFor(km0),ku=knifeM.userData;for(const m in ku.mods)ku.mods[m].visible=m===km0;if(ku.bl){ku.eg.color.set(ks?ks.c:0xcfd6dd).lerp(new THREE.Color(0xffffff),.4);ku.eg.emissive.copy(ku.eg.color).multiplyScalar(.1);ku.bl.color.set(ks?ks.c:0xcfd6dd);ku.hd.color.set(ks?ks.a:0x23252a);const g0=skinFor('gloves');ku.gl.color.set(g0?g0.c:0x1d1d20);wearMat(ku.cf,g0,g0?g0.a:0x14151a);wearMat(ku.bl,ks,ks?ks.c:0xcfd6dd);wearMat(ku.hd,ks,ks?ks.a:0x23252a);wearMat(ku.gl,g0,g0?g0.c:0x1d1d20);if(km0==='bayonet'&&!ks){const t=dopplerP1();for(const mt of [ku.bl]){mt.map=t;mt.color.set(0xffffff);mt.needsUpdate=true}}fxKnife(ks,g0)}
   const w=wp(),sk=wSkin(w),gs=skinFor('gloves'),key=P.kf?'kf':P.c4?'c4'+side:(P.nm?'n'+P.sel+side:w.k+'|'+(typeof stkSig==='function'?stkSig(w):'')+'|'+(sk?sk.key+'@'+sk.fl:'')+side)+'|'+(gs?gs.key+'@'+gs.fl:'');
   if(key===vmKey)return;
+  if(P.snCd){cd=0;P.snCd=false}
   vmKey=key;KNF.on=false;vm.thr=0;vm.thrEnd=false;vm.draw=0;vm.insp=0;vm.pump=0;vm.bolt=0;vm.prime=0;vm.mode='';if(P.zoom)setZoom(0);
   while(gun.children.length)gun.remove(gun.children[0]);
   vmTip=null;
@@ -8091,6 +8092,7 @@ const DEVLOG=[
     ['M249','Headshot damage lowered from 4x to 2x.'],
     ['Online play','Other players now move smoothly, with leg animation and footsteps.'],
     ['Logo','Copycat Shooting now has its own logo.'],
+    ['Quick switch','No more delay on your pistol, knife or grenades after a sniper shot.'],
     ['Buy menu','Clicking in the buy menu no longer throws your grenade.'],
     ['Training range','The M4A1-S headshot damage shown now matches the real value.']
   ]},
