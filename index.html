@@ -2772,7 +2772,7 @@ function updateBot(b,dt,diff){
       // súng liên thanh: bot sấy cả loạt đúng tốc bắn (gần thì dài, xa thì ngắn) rồi mới nghỉ
       let sprK=1;
       if(b.w&&!b.w.single&&!b.w.pel&&b.w.cat!==3){
-        if(!(b.sprN>0)){b.sprN=Math.round((dist<12?10:dist<24?5:2)+Math.random()*(dist<12?10:dist<24?5:2))+(isLMG(b.w)&&dist<24?8:0);b.sprI=0}
+        if(!(b.sprN>0)){b.sprN=Math.round((dist<12?18:dist<24?10:4)+Math.random()*(dist<12?12:dist<24?8:4))+(isLMG(b.w)&&dist<24?8:0);b.sprI=0}
         const j=b.sprI++;if(--b.sprN>0)b.cd=b.w.rof;
         sprK=j===0?.8:Math.max(.16+pro*.04,.55-j*.07); // càng sấy lâu súng càng giật, càng khó trúng
       }
