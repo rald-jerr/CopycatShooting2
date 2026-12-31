@@ -3063,7 +3063,7 @@ function fireTex(){
 function mkFire(x,y0,z,own,who){
   const m=new THREE.Group(),T=fireTex(),mat=new THREE.MeshBasicMaterial({map:T.glow,color:0xff6a1a,transparent:true,opacity:.4,depthWrite:false});mat.userData.own=true;
   const fm=T.fl.map(map=>{const v=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false});v.userData.own=true;return v});
-  const f={x,z,r:3.2,ox:x,oz:z,t:7,k:0,m,mat,own,who,g:new Map(),fl:[]};
+  const f={x,z,r:3.2,ox:x,oz:z,t:17+Math.random()*3,k:0,m,mat,own,who,g:new Map(),fl:[]};
   f.cells=spreadCells(x,y0,z,3.2,FI_CS,STEP);
   for(const c of f.cells){
     const p=c.d>2.4?2.85/c.d:1;c.m=new THREE.Group();c.m.position.set(x+(c.x-x)*p,c.y+.04,z+(c.z-z)*p);
@@ -5810,7 +5810,7 @@ function boom(g){
     const ey=t!=='fl'?q.y+1.2:u===PL?cam.position.y:q.y+1.5;
     return los(new V3(x,Math.max(.5,p.y+.15),z),new V3(q.x,ey,q.z),Math.max(.1,d),ns)};
   if(t==='he'){
-    sfx(70,.6,'sawtooth',.3,.3,x,z);sfxN(.5,.35,700,x,z,.5);puff(p,4,0xffa030,.35);smokes.forEach(sm=>sm.cells.forEach(c=>{if(Math.hypot(c.x-x,c.z-z)<2.8&&p.y>c.y-1.5&&p.y<c.y+5.4&&!segBlocked({x,y:p.y+.5,z},{x:c.x,y:Math.max(p.y,c.y)+.5,z:c.z}))c.off=3})); // HE chỉ thổi tan phần khói trong tầm nổ
+    sfx(70,.6,'sawtooth',.3,.3,x,z);sfxN(.5,.35,700,x,z,.5);puff(p,4,0xffa030,.35);smokes.forEach(sm=>sm.cells.forEach(c=>{if(Math.hypot(c.x-x,c.z-z)<3.8&&p.y>c.y-1.5&&p.y<c.y+5.4&&!segBlocked({x,y:p.y+.5,z},{x:c.x,y:Math.max(p.y,c.y)+.5,z:c.z}))c.off=3})); // HE chỉ thổi tan phần khói trong tầm nổ
     blast(p,8,(u,d)=>{if(!see(u,d,true))return;const dmg=28*(1-d/8);if(u===PL)hurt(dmg,.5,own==='P'?null:who,'he');else hitBot(u,dmg,.5,own,x,z,'he',who)});
   }else if(t==='fl'){
     sfx(2200,.3,'sine',.1,undefined,x,z);sfxN(.15,.25,4000,x,z,.6);puff(p,2.5,0xffffff,.2);
