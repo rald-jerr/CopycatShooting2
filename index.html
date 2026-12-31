@@ -9724,14 +9724,19 @@ function joinView(error,last){
 }
 function joinRoom(code){
   reset();host=false;const g=seq;room=code;
-  lobbyBox('<h2>Đang kết nối…</h2><button id="lbx">Huỷ</button>').querySelector('#lbx').onclick=()=>reset();
+  lobbyBox('<h2>Đang kết nối…</h2><p id="lbst" role="status"></p><button id="lbx">Huỷ</button>').querySelector('#lbx').onclick=()=>reset();
   const p=peer=mkPeer();
   const fail=t=>{if(g===seq&&!on)joinView(t,code)};
-  const wait=setTimeout(()=>{if(g===seq&&!(up&&up.open))fail(diag(p,up))},25000);
-  p.on('error',x=>{if(blip(p,x))return;clearTimeout(wait);fail(x.type==='peer-unavailable'?'Không tìm thấy phòng này':'Lỗi: '+x.type)});
+  let sec=0;const wait=setInterval(()=>{
+    if(g!==seq||(up&&up.open))return clearInterval(wait);
+    sec++;const pc=up&&up.peerConnection,el=document.getElementById('lbst');
+    if(el)el.textContent=(!p.wasOpen?'Bước 1/3: tới máy chủ tín hiệu':!pc||!pc.remoteDescription?'Bước 2/3: chờ chủ phòng trả lời':'Bước 3/3: nối hai máy (ICE='+pc.iceConnectionState+')')+' · '+sec+'s';
+    if(sec>=12||(pc&&pc.iceConnectionState==='failed')){clearInterval(wait);fail(diag(p,up))}
+  },1000);
+  p.on('error',x=>{if(blip(p,x))return;clearInterval(wait);fail(x.type==='peer-unavailable'?'Không tìm thấy phòng này':'Lỗi: '+x.type)});
   p.on('open',()=>{if(g!==seq)return;
     up=p.connect('cs2c-'+code,{reliable:true});
-    up.on('open',()=>{clearTimeout(wait);say('Đã vào phòng');send(up,{t:'hi',n:myName()})});
+    up.on('open',()=>{clearInterval(wait);say('Đã vào phòng');send(up,{t:'hi',n:myName()})});
     up.on('data',m=>{if(g===seq)onGuest(m)});
     up.on('close',()=>{if(g!==seq)return;if(on)lost('Mất kết nối');else reset('Phòng đã đóng hoặc đã đầy')});
   });
