@@ -2046,6 +2046,7 @@ const mk=k=>({...WDEF[k],ammo:WDEF[k].mag});
 const pist=()=>mk(side==='T'?'glock':'usp');
 const NOGUN={k:'none',n:'—',ph:'B',cat:0,price:0,dmg:0,pen:0,rof:1,mag:0,res:0,ammo:0,spr:0,kv:0,kick:0,snd:0,v:250,rl:1};
 const wp=()=>P.slots[P.cur]||NOGUN;
+const isTube=w=>!!w.pel&&w.k!=='mag7'; // khai báo sớm: hud() chạy ngay lúc tải trang
 P.slots=[pist(),null];P.ng=newNades();P.nm=false;P.kf=false;P.c4=false;P.helm=false;P.sel='he';
 // ---- Chuyển nhanh: last = món vừa cầm trước đó, next = súng chính → súng lục → dao ----
 const heldId=()=>P.kf?(P.tzH?'taser':'knife'):P.c4?'c4':P.nm?'nade':'g'+P.cur;
@@ -2407,13 +2408,18 @@ blade(hb,.008,spine,s=>{s.moveTo(-.008,-.008);s.quadraticCurveTo(-.006,-.022,.00
 knifeM.userData.bf={bl,hb}}
 // --- Karambit: lưỡi cong móc liền khối + vòng ngón ---
 {const G=mkG('karambit');
-edged(G,.009,.015,steel,[q=>{q.moveTo(.082,.019);q.lineTo(.082,-.023);q.bezierCurveTo(.17,-.046,.276,-.012,.294,.108)},{e:q=>{q.moveTo(.294,.108);q.bezierCurveTo(.25,.05,.18,.016,.082,.019)}}]); // mép cắt ở cạnh cong trong
+edged(G,.009,.015,steel,[q=>{q.moveTo(.082,.019);q.lineTo(.082,-.023);q.bezierCurveTo(.17,-.046,.276,-.012,.294,.08)},{e:q=>{q.moveTo(.294,.08);q.bezierCurveTo(.25,.05,.18,.016,.082,.019)}}]); // mép cắt ở cạnh cong trong
 blade(G,.026,dk,s=>{s.moveTo(-.052,-.026);s.quadraticCurveTo(.008,-.015,.074,-.022);s.lineTo(.074,.018);s.quadraticCurveTo(.058,.022,.048,.015); // cán: lưng cong, bụng 3 rãnh ngón
   s.quadraticCurveTo(.033,.004,.018,.014);s.quadraticCurveTo(.002,.002,-.014,.012);s.quadraticCurveTo(-.03,0,-.044,.009);s.lineTo(-.056,.004)});
 blade(G,.029,grip,s=>{s.moveTo(-.04,-.016);s.quadraticCurveTo(.008,-.008,.064,-.014);s.lineTo(.064,.004);s.quadraticCurveTo(.012,-.008,-.04,-.004)}); // tấm ốp nhám
 for(const z of [-.05,.03]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.0305,10),spine);m.rotation.z=Math.PI/2;m.position.set(0,-.007,z);G.add(m)}
 blade(G,.031,steel,s=>{s.moveTo(.07,-.025);s.lineTo(.086,-.023);s.lineTo(.092,.018);s.lineTo(.072,.022);s.quadraticCurveTo(.078,0,.07,-.025)}); // khâu lưỡi
-const ring=new THREE.Mesh(new THREE.TorusGeometry(.024,.0068,12,28),steel);ring.rotation.y=Math.PI/2;ring.position.set(0,-.012,.068);G.add(ring)} // vòng ngón, nằm dưới bàn tay
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.024,.0068,12,28),steel);ring.rotation.y=Math.PI/2;ring.position.set(0,-.012,.068);G.add(ring)
+// uốn cong cả cán + vòng theo đường cong của lưỡi rồi thu nhỏ còn 80%
+const bend=z=>{const d=z+.015;return d>-.06?.85*d*d:.85*(.0036-.12*(d+.06))};
+G.children.forEach(o=>{o.updateMatrix();const g=o.geometry;g.applyMatrix4(o.matrix);o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.set(1,1,1);
+  const q=g.attributes.position;for(let i=0;i<q.count;i++){const z=q.getZ(i);q.setXYZ(i,q.getX(i)*.8,(q.getY(i)+bend(z))*.8,z*.8+.008)}
+  q.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere()})} // vòng ngón
 // --- tay + tay áo dùng chung ---
 const cf=km(0x14151a);knifeM.userData.cf=cf;
 const kpd=km(0x3b3a3d);
@@ -2449,25 +2455,33 @@ hBall(h,gl,.02,-.022,.01,.017,.027,.016);hBall(h,kpd,-.004,-.012,-.017,.022,.022
 h.userData.wp=[0,-.056,0];h.userData.wd=[0,-1,.12];
 const d=new THREE.Vector3(-.3,.48,-.82).normalize(),base=new THREE.Vector3(.022,.022,0),at=l=>base.clone().addScaledVector(d,l).toArray();
 hChain(h,gl,[base.toArray(),at(.036),at(.064),at(.088)],.0125);
-[[.004,.018,.0122],[-.015,.013,.0118],[-.032,.004,.0108]].forEach(([x,y,r])=>{hChain(h,gl,[[x,y-.008,0],[x-.003,y+.014,.012],[x-.004,y+.006,.031],[x-.002,y-.018,.027],[x,y-.028,.016]],r);hBall(h,kpd,x-.003,y+.016,.018,r*.7,r*.55,r*.5)}); // 3 ngón gập hẳn thành nắm
+[[.004,.018,.0122],[-.015,.013,.0118],[-.032,.004,.0108]].forEach(([x,y,r])=>{const pts=[[x,y-.008,0]];let py=y-.008,pz=0;
+ [[30,.023],[100,.020],[175,.023],[235,.015]].forEach(([g,l],j)=>{const t=g*Math.PI/180;py+=Math.cos(t)*l;pz+=Math.sin(t)*l;pts.push([x-.001*(j+1),py,pz])});
+ for(let j=0;j<4;j++)hSeg(h,gl,pts[j],pts[j+1],r*(1-j*.07),r*(1-(j+1)*.07));
+ hBall(h,kpd,x-.001,pts[1][1],pts[1][2]+.004,r*.7,r*.55,r*.5)}); // 3 ngón gập thành nắm, khớp cong đều
 hChain(h,gl,[[.024,-.034,.006],[.028,-.012,.028],[.01,-.002,.04],[-.008,.002,.042]],.0128); // ngón cái đè ngang lên các ngón đã nắm
 h.rotation.z=.75; // nghiêng theo hướng cẳng tay để cổ tay thẳng
 knifeM.userData.spin={d:d.clone().applyQuaternion(h.quaternion),p:base.clone().addScaledVector(d,.052).applyQuaternion(h.quaternion),w:new THREE.Vector3(0,-.056,0).applyQuaternion(h.quaternion)};}
 // Karambit cầm ngược (theo video CS2): mu tay về phía người chơi, lưỡi chìa phía ngón út
 {const h=new THREE.Group();knifeM.add(h);knifeM.userData.ki=h;h.visible=false;
-hPalm(h,gl,[[0,-.058,.004,.029,.022],[0,-.036,.007,.034,.022],[0,-.008,.014,.045,.018],[0,.022,.014,.047,.013]],[1,0,0],[0,0,1]);
+hPalm(h,gl,[[0,-.058,.005,.029,.022],[0,-.037,.008,.034,.022],[0,-.009,.015,.045,.018],[0,.021,.016,.047,.013]],[1,0,0],[0,0,1]);
 hBall(h,gl,-.026,-.022,-.004,.018,.028,.018); // gò ngón cái
 h.userData.wp=[0,-.058,.004];h.userData.wd=[1.15,-1,.15];
-[-.033,-.011,.011,.033].forEach((x,i)=>{const r=i===3?.0112:.0126;hChain(h,gl,[[x,-.002,.018],[x,.032,.016],[x,.043,-.008],[x,.024,-.028],[x,.006,-.024]],r);hBall(h,kpd,x,.027,.027,.0085,.009,.0055)});
+[[[-.033,.008,.023],[-.033,.04,.011],[-.032,.041,-.016],[-.034,.029,-.04],[-.033,.014,-.028]],[[-.011,.004,.018],[-.011,.038,.016],[-.011,.039,-.011],[-.011,.034,-.038],[-.011,.018,-.028]],[[.011,.006,.019],[.011,.039,.014],[.01,.041,-.013],[.011,.034,-.039],[.011,.019,-.028]],[[.033,.011,.018],[.033,.045,.021],[.033,.048,-.006],[.033,.044,-.033],[.033,.026,-.027]]].forEach((pts,i)=>{hChain(h,gl,pts,i===3?.0112:.0126);hBall(h,kpd,pts[0][0],.027,.027,.0085,.009,.0055)});
 hBall(h,kpd,.002,-.014,.032,.026,.014,.004);
-hChain(h,gl,[[-.026,-.032,0],[-.046,-.01,-.005],[-.045,.01,-.016]],.0152);}
-// Thế khoe dao: bàn tay dựng đứng, ngón cái chĩa lên, 4 ngón quấn quanh cán
+hChain(h,gl,[[-.025,-.022,-.032],[-.046,-.017,-.012],[-.045,-.002,-.03]],.0152);}
+// Tay inspect karambit: bốn ngón có đốt rõ, khớp nối theo cung nắm tự nhiên; cổ tay nối với cẳng tay.
 {const h=new THREE.Group();knifeM.add(h);knifeM.userData.kc=h;h.visible=false;
-hPalm(h,gl,[[.017,-.08,-.01,.028,.021],[.016,-.056,-.013,.031,.022],[.012,-.022,-.02,.035,.018],[.006,.024,-.022,.031,.012]],[1,0,0],[0,0,1]);
-hBall(h,gl,.026,-.042,-.004,.019,.026,.016); // gò ngón cái
-h.userData.wp=[.017,-.08,-.01];h.userData.wd=[.16,-1,.1];
-[.028,.006,-.016,-.037].forEach((y,i)=>hChain(h,gl,[[.018,y-.004,-.022],[-.022,y,-.02],[-.034,y,.004],[-.018,y,.019],[.002,y-.003,.018]],i===3?.0108:.0122));
-hChain(h,gl,[[.024,-.04,-.004],[.04,-.017,.005],[.042,.008,.007]],.0158);}
+// Bàn tay khoe dao (theo ảnh CS2): lòng bàn tay sau cán, 4 ngón ôm từ bên trái, ngón trỏ xỏ vòng, ngón cái duỗi lên bên phải.
+hPalm(h,gl,[[0.066,-0.048,-0.062,0.029,0.022],[0.048,-0.028,-0.066,0.034,0.022],[0.028,-0.004,-0.068,0.042,0.018],[0.018,0.04,-0.067,0.039,0.013]],[1,0,0],[0,0,1]);
+hBall(h,gl,0.045,-0.026,-0.064,0.021,0.028,0.015);
+h.userData.wp=[0.066,-0.048,-0.062];h.userData.wd=[.55,-.83,-.05]; // chỉnh trục cẳng tay cùng hướng với lòng bàn tay để cổ tay không bị gập
+{const P=[[0.03,0.056,-0.066],[0.007,0.069,-0.066],[-0.007,0.072,-0.05],[-0.007,0.072,-0.022],[-0.017,0.069,-0.008]],r=0.0118;for(let i=0;i+1<P.length;i++)hSeg(h,gl,P[i],P[i+1],r*(1-i*.06),r*(1-(i+1)*.06));}
+{const P=[[0.022,0.046,-0.068],[-0.016,0.042,-0.067],[-0.039,0.04,-0.054],[-0.043,0.038,-0.031],[-0.03,0.036,-0.015]],r=0.0126;for(let i=0;i+1<P.length;i++)hSeg(h,gl,P[i],P[i+1],r*(1-i*.06),r*(1-(i+1)*.06));}
+{const P=[[0.022,0.022,-0.068],[-0.016,0.018,-0.067],[-0.039,0.016,-0.054],[-0.043,0.014,-0.031],[-0.03,0.012,-0.015]],r=0.0124;for(let i=0;i+1<P.length;i++)hSeg(h,gl,P[i],P[i+1],r*(1-i*.06),r*(1-(i+1)*.06));}
+{const P=[[0.022,-0.002,-0.068],[-0.016,-0.006,-0.067],[-0.039,-0.008,-0.054],[-0.043,-0.01,-0.031],[-0.03,-0.012,-0.015]],r=0.0112;for(let i=0;i+1<P.length;i++)hSeg(h,gl,P[i],P[i+1],r*(1-i*.06),r*(1-(i+1)*.06));}
+{const P=[[0.056,-0.028,-0.06],[0.05,-0.002,-0.048],[0.036,0.028,-0.043],[0.029,0.055,-0.043]],r=0.0152;for(let i=0;i+1<P.length;i++)hSeg(h,gl,P[i],P[i+1],r*(1-i*.06),r*(1-(i+1)*.06));}
+}
 // Bàn tay cầm Bayonet: trục cán = Y, +X = mu tay, +Z = phía cổ tay; cả nắm tay xoay quanh cán, cổ tay gập theo cẳng tay
 {const h=new THREE.Group();knifeM.add(h);knifeM.userData.by=h;h.visible=false;const f=new THREE.Group();f.position.set(.008,0,.0017);h.add(f);
 // 4 ngón: ngón trỏ nằm sát dưới chắn tay, mỗi ngón một cỡ, 3 đốt rõ khớp, đầu ngón dừng bên hông để lộ cán
@@ -4192,7 +4206,7 @@ function trWeapon(){
   const w=wp(),d=WDEF[w.k];if(!d)return['—',[]];
   const n=d.pel||1,x=n>1?' × '+n:'',rpm=Math.round(60/d.rof);
   return[d.n,[['Damage: body',Math.round(d.dmg)+x],['Damage: head',Math.round(d.dmg*(d===WDEF.m249?2:d===WDEF.m4s?3.2:4))+x],['Damage: legs',Math.round(d.dmg*.75)+x],
-    ['Fire rate',rpm+' RPM'],['Magazine',d.mag+' / '+d.res],['Reload time',d.rl.toFixed(1)+' s'],['Armor penetration',Math.round(Math.min(1,d.pen)*100)+'%'],['Body DPS (no armor)',Math.round(d.dmg*n*rpm/60)]]];
+    ['Fire rate',rpm+' RPM'],[isTube(d)?'Magazine / reserve shells':'Magazine / spare mags',d.mag+' / '+d.res],['Reload time',d.rl.toFixed(1)+' s'],['Armor penetration',Math.round(Math.min(1,d.pen)*100)+'%'],['Body DPS (no armor)',Math.round(d.dmg*n*rpm/60)]]];
 }
 function trPanel(){
   let e=$('trp');
@@ -4592,12 +4606,14 @@ function shoot(){
       seen.add(b);
       if(b.hp<=0){org=h.point.clone().addScaledVector(dir,.05);continue}
       const head=!!o.userData.head,m2=head?(w.k==='m249'?2:w.k==='m4s'?3.2:4):(o===b.parts[1]?.75:1);
+      // chân và tay không được giáp che (tay = trúng rìa hai bên thân)
+      const limb=!head&&(o===b.parts[1]||(o===b.parts[0]&&Math.abs(b.g.worldToLocal(h.point.clone()).x)>.21)),ap=limb?1:w.pen;
       const fall=pel>1?Math.max(.15,1-travel/20):Math.pow(RM[w.cat]||.98,travel/12.7),dmg=w.dmg*m2*fall*mul;
       if(b.mate){
-        if(!isTDM()){ffMsg();hitBot(b,dmg,w.pen,'P',P.x,P.z,w,undefined,head);hitMark(head,b.hp<=0);hitSfx(head)}
-      }else if(window.MPON){hitBot(b,dmg,w.pen,'P',P.x,P.z,w,undefined,head);hitMark(head,b.hp<=0);hitSfx(head)
+        if(!isTDM()){ffMsg();hitBot(b,dmg,ap,'P',P.x,P.z,w,undefined,head);hitMark(head,b.hp<=0);hitSfx(head)}
+      }else if(window.MPON){hitBot(b,dmg,ap,'P',P.x,P.z,w,undefined,head);hitMark(head,b.hp<=0);hitSfx(head)
       }else{
-        const h0=b.hp;b.hp-=dealDamage(b,dmg,w.pen,head);repAdd(b.st,'g',h0-Math.max(0,b.hp));credit(b,ROS.me[0],h0-Math.max(0,b.hp));b.hunt=4;b.ly=null;b.lx=P.x+(Math.random()-.5)*12;b.lz=P.z+(Math.random()-.5)*12;b.alert=Math.max(b.alert,.5);
+        const h0=b.hp;b.hp-=dealDamage(b,dmg,ap,head);repAdd(b.st,'g',h0-Math.max(0,b.hp));credit(b,ROS.me[0],h0-Math.max(0,b.hp));b.hunt=4;b.ly=null;b.lx=P.x+(Math.random()-.5)*12;b.lz=P.z+(Math.random()-.5)*12;b.alert=Math.max(b.alert,.5);
         hitMark(head,b.hp<=0);skHit(b,head);trHit(b,h0-Math.max(0,b.hp),head);
         hitSfx(head);
         if(b.hp<=0){
@@ -4631,10 +4647,10 @@ let KIT='',BMB='';
 const SH_IN=.3,SH_EACH=.45,SH_OUT=.8;
 const R8_IN=.65,R8_EACH=.3,R8_OUT=.45,r8N=n=>Math.max(1,Math.min(6,n)); // giây: mở ổ, mỗi viên, đóng ổ
 const r8Sec=(a,n)=>a<.28?a/.28*R8_IN:a<.82?R8_IN+(a-.28)/.54*n*R8_EACH:R8_IN+n*R8_EACH+(a-.82)/.18*R8_OUT; // mốc hoạt ảnh -> giờ thật
-function reload(silent){const w=wp();if(reloadT<=0&&w.ammo<w.mag&&w.res>0){const tube=w.pel&&w.k!=='mag7',ns=Math.max(1,Math.min(w.mag-w.ammo,w.res)),T=tube?SH_IN+ns*SH_EACH+SH_OUT:w.k==='r8'?r8Sec(1,r8N(ns)):w.rl;vm.shN=ns;reloadT=vm.rlD=T*(silent?1.6:1);setZoom(0);
+function reload(silent){const w=wp();if(reloadT<=0&&w.ammo<w.mag&&w.res>0){const tube=w.pel&&w.k!=='mag7',ns=Math.max(1,Math.min(w.mag-w.ammo,rsvN(w))),T=tube?SH_IN+ns*SH_EACH+SH_OUT:w.k==='r8'?r8Sec(1,r8N(ns)):w.rl;vm.shN=ns;reloadT=vm.rlD=T*(silent?1.6:1);setZoom(0);
   const snd=(at,a,b,f,q)=>setTimeout(()=>{if(!silent&&reloadT>0&&wp()===w)sfxN(a,b,f,undefined,undefined,q)},(w.k==='r8'?r8Sec(at,r8N(ns)):!tube?w.rl*at:at<0?-at:SH_IN+ns*SH_EACH+(at-.7)/.3*SH_OUT)*1000); // âm thanh khớp từng bước, đổi súng thì tắt
-  if(w.pel&&w.k!=='mag7'){const n=Math.max(1,Math.min(w.mag-w.ammo,w.res));for(let i=0;i<n;i++)snd(-(SH_IN+(i+1)*SH_EACH),.04,.3,1700,3)}
-  else if(w.k==='r8'){const n=Math.max(1,Math.min(6,w.mag-w.ammo,w.res));snd(.12,.05,.3,2200,3);for(let i=0;i<n;i++)snd(.28+(i+1)*.54/n,.03,.25,1900,3);snd(.9,.07,.45,1200,3)}
+  if(w.pel&&w.k!=='mag7'){const n=Math.max(1,Math.min(w.mag-w.ammo,rsvN(w)));for(let i=0;i<n;i++)snd(-(SH_IN+(i+1)*SH_EACH),.04,.3,1700,3)}
+  else if(w.k==='r8'){const n=Math.max(1,Math.min(6,w.mag-w.ammo,rsvN(w)));snd(.12,.05,.3,2200,3);for(let i=0;i<n;i++)snd(.28+(i+1)*.54/n,.03,.25,1900,3);snd(.9,.07,.45,1200,3)}
   else{snd(.14,.05,.3,2200,3);snd(.66,.07,.45,1200,3)}
   snd(.79,.05,.35,3000,5);snd(.87,.06,.45,2400,4)}}
 // đồng đội đang được xem (null nếu còn sống / đang ở màn hình YOU DIED)
@@ -4674,7 +4690,7 @@ function hud(){
   if(P.kf){ammo=P.tzH?(P.tzT>0?Math.ceil(P.tzT)+'s':'1'):'';res=P.tzH?'Taser':''}
   else if(P.c4){ammo='';res='C4'}
   else if(P.nm){ammo=''+(P.ng[P.sel]||0);res=nshort(P.sel)}
-  else{const wq=wp();ammo=reloadT>0?'···':wq.ammo;res=wq.res}
+  else{const wq=wp();ammo=reloadT>0?'···':wq.ammo;res=isTube(wq)?wq.res:wq.res+' mags'}
   $('bot').innerHTML='<div class="bl">'+(P.armor>0?'<span class="ar"><svg viewBox="'+(P.helm?'16 0 80 40':'24 0 52 40')+'" style="width:'+(P.helm?36:24)+'px;height:18px;fill:var(--tc);vertical-align:-3px">'+ICN[P.helm?'helm':'vest']+'</svg>'+Math.ceil(P.armor)+'</span>':'')+'<div><b style="color:'+lowc+'">'+Math.ceil(P.hp)+'</b><div class="hpb"><i style="width:'+Math.max(0,P.hp)+'%"></i></div></div></div><div class="ln"></div><div class="badge">'+(side==='CT'?ROOK:SWORDS)+'</div><div class="ln"></div><div class="br"><b>'+ammo+'</b>'+(res!==''?'<i>| '+res+'</i>':'')+'</div>';
   $('slots').innerHTML=slotsHtml();
 }
@@ -4762,18 +4778,10 @@ const BF_DUR=4.1,BF_INSP=bfKeys([ // t = giây
   [.63,1,0,0,180,10,185],[.76,1,0,0,170,-10,165],[.9,1,-.02,-.01,85,85,265],[1.15,1,-.02,-.01,95,95,275],
   [1.35,1,0,0,58,62,198],[2.2,1,.008,.006,54,60,195],[3.05,1,0,0,60,66,200],[3.17,1,0,0,80,85,255],[3.3,1,0,0,85,120,255],
   [3.42,1,.01,.02,75,40,65],[3.56,1,.01,.01,60,-30,10],[3.68,.85,0,0,90,-60,-20],[3.82,.35,0,0,150,150,330],[4.1,0,0,0,180,180,0]]);
-// Inspect 2 (theo video): xoè tay, dao xoay ngang trên lòng bàn tay → dựng lưỡi khoe → hất gập
-const BF_INSP2=bfKeys([ // [t, w, hx, hy, góc cán trong tay (A), góc lưỡi, góc cán còn lại] đo theo slow motion
-  [0,0,0,0,180,180,0],[.06,.8,0,0,70,120,-10],[.18,1,0,.015,70,65,-20],[.3,1,0,.008,170,-10,-10],[.42,1,0,.006,172,-8,-8],
-  [.54,1,0,-.004,25,205,205],[.65,1,-.01,0,195,200,-5],[.77,1,0,.008,205,270,15],[.89,1,0,.006,145,-35,-35],[1.01,1,0,.006,165,-15,-15],
-  [1.13,1,.008,-.004,25,205,205],[1.25,1,-.008,0,185,200,270],[1.37,1,0,.006,200,240,10],[1.49,1,0,.004,160,-20,50],[1.6,1,0,0,60,45,205],
-  [1.72,1,.008,-.012,75,75,255],[1.95,1,.012,-.024,100,100,280],[2.1,1,.006,-.014,85,85,265],
-  [2.35,1,0,.008,58,62,198],[2.75,1,0,.006,54,60,195],[3.15,1,0,.006,60,66,200],[3.39,1,.012,-.01,100,100,280],[3.5,1,.012,-.012,110,115,290],
-  [3.6,1,0,.008,80,70,190],[3.73,1,0,.02,75,95,25],[3.87,.6,0,0,60,-10,30],[4.1,0,0,0,180,180,0]]);
 function bfPose(K,t){for(let i=1;i<K.length;i++){const a=K[i-1],b=K[i];if(t<=b[0]){const u=ease(cl((t-a[0])/(b[0]-a[0]),0,1));return a.slice(1).map((v,j)=>v+(b[j+1]-v)*u)}}return K[K.length-1].slice(1)}
 const _bfq=new THREE.Quaternion(),_bfq2=new THREE.Quaternion(),_bfp=new THREE.Vector3(),_bfz=new THREE.Vector3(0,0,1),BF_IDLE_YAW=.95;
 // xoay riêng phần dao (karambit: tung lên xoay, không chạm tay; butterfly: múa xoay kiểu karambit)
-const _kx=new THREE.Vector3(1,0,0),_kq=new THREE.Quaternion(),_kq2=new THREE.Quaternion(),_kc=new THREE.Vector3(),_kk=new THREE.Vector3(0,-.012,.068),_kb=new THREE.Vector3(0,-.004,.035),_kgrip=new THREE.Vector3(-.012,.004,-.084),_ky=new THREE.Vector3(0,1,0),_kz=new THREE.Vector3(0,0,1);
+const _kx=new THREE.Vector3(1,0,0),_kq=new THREE.Quaternion(),_kq2=new THREE.Quaternion(),_kc=new THREE.Vector3(),_kk=new THREE.Vector3(0,-.002,.0624),_kb=new THREE.Vector3(0,-.004,.035),_kgrip=new THREE.Vector3(-.012,.004,-.084),_ky=new THREE.Vector3(0,1,0),_kz=new THREE.Vector3(0,0,1);
 function knifeFx(km,k,type,insp){
   const G=knifeM.userData.mods[km];if(!G)return;
   const ku=knifeM.userData,tz=km==='taser',a=ku.arms[0];ku.hk.visible=!tz;ku.ht.visible=tz;ku.ho.visible=false;ku.kh.visible=false;ku.ki.visible=false;ku.kc.visible=false;ku.by.visible=false;ku.kpose=null;a.userData.drop=0;a.userData.bx=0;a.userData.long=1;a.userData.axis=null;ku.la.userData.axis=null;ku.wb.visible=false;ku.wd=null;ku.kl.visible=false;ku.bfv=null;ku.bg.visible=km==='butterfly';if(km==='butterfly')ku.hk.visible=false;ku.rig.rotation.set(0,0,0);
@@ -4789,7 +4797,7 @@ function knifeFx(km,k,type,insp){
   if(km==='butterfly'){
     const D=Math.PI/180;let v=null;
     if(k<0){ // đang chém thì bỏ múa
-      if(insp>=0){v=bfPose(ku.iv?BF_INSP2:BF_INSP,insp*BF_DUR);v[0]*=vm.inspW}
+      if(insp>=0){v=bfPose(BF_INSP,insp*BF_DUR);v[0]*=vm.inspW}
       else if(vm.draw<1)v=bfPose(BF_DRAW,vm.draw);
     }
     const [w,hx,hy,A,th,ps]=v||[0,0,0,180,0,0];
@@ -4801,7 +4809,7 @@ function knifeFx(km,k,type,insp){
     const roll=cl((A-85)*D*.22,-.2,.28),cr=Math.cos(roll),sr=Math.sin(roll); // cổ tay nghiêng theo cán
     _bfp.set(0,.011,-.09).applyQuaternion(_bfq).negate().add(_kc.set(+.047*cr-.03*sr+.062*Math.cos(A*D),+.047*sr+.03*cr+.062*Math.sin(A*D),.062)); // cán nằm trước bàn tay, ngón không đè lên
     ku.ho.rotation.set(0,Math.PI,-roll);
-          const open=ku.iv&&insp>=0?ease(cl(Math.min((insp*BF_DUR-.2)/.3,(1.9-insp*BF_DUR)/.3),0,1)):0;
+          const open=0;
     ku.ho.userData.f.forEach(([a,b,c],i)=>{ // ngón giữa, áp út, út: co duỗi theo góc lưỡi
       const q=cl(.3+i*.17+.38*Math.sin(th*D+i*.9)*Math.sin(Math.min(Math.abs(th),180)*D*.5),.05,1)*(1-open*.9);
       a.rotation.x=-.15-.55*q;b.rotation.x=-.2-.85*q;c.rotation.x=-.15-.55*q});
@@ -4817,24 +4825,22 @@ function knifeFx(km,k,type,insp){
 // Karambit theo video CS2. Khung: [t, u, v, d, rx, ry, rz, θ(góc lưỡi khi quay, độ), bx(hướng khuỷu), tay trái ẩn(0..1), thế tay]
 // u,v = vị trí bàn tay trên màn hình (0..1), d = khoảng cách; thế tay: 0 cầm, 1 xỏ vòng quay, 2 khoe dao, 3 cầm bổ xuống
 const KR_S=1.42; // cỡ bàn tay so với khung hình trong video
-const KR_IDLE=[.69,.822,.45,-.55,0,.16,0,0,0];
+const KR_IDLE=[.655,.8,.45,-.3,0,.45,0,0,0];
 const KR_K=(t,u,v,h,o={})=>[t,u,v,o.d||.45,o.rx||0,o.ry||0,o.rz||0,o.a||0,o.bx||0,o.l||0,h];
 const KR_I=(t,o={})=>[t,...KR_IDLE.slice(0,8),o.l||0,0];
 const KR_DRAW=[KR_K(0,.92,1.3,1,{a:-95,l:1}),KR_K(.09,.80,.84,1,{a:-95,l:1}),KR_K(.19,.76,.69,1,{a:25,l:1}),
   KR_K(.3,.75,.70,1,{a:115,l:1}),KR_K(.39,.73,.69,1,{a:255,l:1}),KR_K(.47,.73,.73,1,{a:325,l:1}),KR_K(.56,.74,.70,1,{a:395,l:.6}),
-  KR_K(.64,.75,.76,0,{rx:-.5,rz:.5,a:395,l:.2}),KR_K(.78,.69,.83,0,{rx:-.55,rz:.2,a:395}),[1,...KR_IDLE.slice(0,6),395,0,0,0]];
-const KR_INSP=[ // t = giây (tổng 4.8)
+  KR_K(.64,.75,.76,0,{rx:-.5,rz:.5,a:395,l:.2}),KR_K(.78,.655,.81,0,{rx:-.3,rz:.12,a:395}),[1,...KR_IDLE.slice(0,6),395,0,0,0]];
+const KR_DUR=4.1;
+const KR_INSP=[ // t = giây (tổng 4.1)
   KR_I(0),KR_K(.22,.79,1.04,0,{rx:-.3,rz:.3,l:1}),KR_K(.42,.75,.66,1,{a:195,l:1}),KR_K(.62,.76,.68,1,{a:40,l:1}),
-  KR_K(.82,.72,.80,2,{rz:.5,l:1}),KR_K(1.05,.705,.555,2,{rz:-.06,l:1}),KR_K(1.3,.71,.565,2,{rz:-.2,l:1}),KR_K(2.3,.715,.56,2,{rz:-.16,ry:.14,l:1}),KR_K(3.45,.71,.57,2,{rz:-.22,ry:-.08,l:1}),
-  KR_K(3.385,0.98,1.0,1,{a:-100,l:1}),KR_K(3.47,0.87,0.82,1,{a:-100,l:1}),KR_K(3.555,0.82,0.57,1,{a:-95,l:1}),KR_K(3.64,0.76,0.54,1,{a:10,l:1}),KR_K(3.725,0.74,0.56,1,{a:110,l:1}),KR_K(3.81,0.75,0.66,1,{a:125,l:0.9}),KR_K(3.9,0.76,0.68,1,{a:260,l:0.8}),KR_K(3.98,0.79,0.72,1,{a:285,l:0.7}),KR_K(4.1,0.8,0.72,1,{a:330,l:0.5}),KR_K(4.23,0.8,0.75,1,{a:370,l:0.3}),KR_K(4.32,0.75,0.8,1,{a:380,l:0.15}),
-  KR_K(4.49,.69,.822,0,{rx:-.55,rz:.16,a:360}),[4.8,...KR_IDLE.slice(0,6),360,0,0,0]];
+  KR_K(.82,.72,.80,2,{rz:.5,l:1}),KR_K(1.05,.705,.555,2,{rz:-.06,l:1}),KR_K(1.3,.71,.565,2,{rz:-.2,l:1}),KR_K(2.3,.715,.56,2,{rz:-.16,ry:.14,l:1}),KR_K(3.3,.71,.57,2,{rz:-.22,ry:-.08,l:1}),
+  KR_K(3.38,.88,.83,1,{a:-95,l:1}),KR_K(3.50,.80,.66,1,{a:5,l:1}),KR_K(3.64,.76,.63,1,{a:130,l:.85}),KR_K(3.78,.74,.70,1,{a:260,l:.5}),KR_K(3.94,.70,.78,0,{a:345,l:.15}),[KR_DUR,...KR_IDLE.slice(0,6),360,0,0,0]];
 // Karambit inspect 2: xỏ ngón quay liền nhiều vòng → khoe lưỡi → quay ngược về thế cầm
 const KR_INSP2=[
   KR_I(0),KR_K(.22,.79,1.04,0,{rx:-.3,rz:.3,l:1}),KR_K(.45,.75,.68,1,{a:90,l:1}),KR_K(.7,.74,.70,1,{a:450,l:1}),KR_K(.95,.75,.67,1,{a:810,l:1}),
   KR_K(1.2,.74,.69,1,{a:1080,l:1}),KR_K(1.45,.705,.555,2,{rz:-.1,a:1080,l:1}),KR_K(2.4,.715,.565,2,{rz:-.2,ry:.25,a:1080,l:1}),KR_K(3.2,.71,.56,2,{rz:-.16,ry:-.18,a:1080,l:1}),
-  KR_K(3.385,0.98,1.0,1,{a:620,l:1}),KR_K(3.47,0.87,0.82,1,{a:620,l:1}),KR_K(3.555,0.82,0.57,1,{a:625,l:1}),KR_K(3.64,0.76,0.54,1,{a:730,l:1}),KR_K(3.725,0.74,0.56,1,{a:830,l:1}),KR_K(3.81,0.75,0.66,1,{a:845,l:0.9}),KR_K(3.9,0.76,0.68,1,{a:980,l:0.8}),KR_K(3.98,0.79,0.72,1,{a:1005,l:0.7}),KR_K(4.1,0.8,0.72,1,{a:1050,l:0.5}),KR_K(4.23,0.8,0.75,1,{a:1090,l:0.3}),KR_K(4.32,0.75,0.8,1,{a:1100,l:0.15}),
-  KR_K(4.49,.69,.822,0,{rx:-.55,rz:.16,a:1080}),[4.8,...KR_IDLE.slice(0,6),1080,0,0,0]];
-// Đòn chém (đo từng khung 30fps của video). bx≠0: ép hướng cẳng tay (âm = xuống trái, dương = xuống phải)
+  KR_K(3.38,.88,.83,1,{a:985,l:1}),KR_K(3.50,.80,.66,1,{a:1085,l:1}),KR_K(3.64,.76,.63,1,{a:1210,l:.85}),KR_K(3.78,.74,.70,1,{a:1340,l:.5}),KR_K(3.94,.70,.78,0,{a:1425,l:.15}),[KR_DUR,...KR_IDLE.slice(0,6),1440,0,0,0]];
 const KR_A=(t,u,v,rz,bx,h,l=1,o={})=>[t,u,v,o.d||.45,o.rx||0,o.ry||0,rz,0,bx,l,h];
 const KR_ATK=[
   [KR_I(0), // chém 1: quét trái tay từ góc dưới trái lên phải rồi ra khỏi màn hình
@@ -4850,28 +4856,32 @@ const KR_ATK=[
    KR_A(.25,.80,.19,-0.30,.45,5,.8,{rx:.8,d:.5}),KR_A(.30,.81,.17,-0.35,.45,5,.5,{rx:.8,d:.5}),KR_A(.36,.76,.40,-0.10,.5,5,.2,{rx:.8}),KR_A(.43,.72,.68,0.15,.55,5,0,{rx:.8}),
    KR_A(.56,.74,.90,0.30,.65,5,0,{rx:.8}),KR_A(.70,.76,1.05,0.25,.7,5,0,{rx:.8}),KR_A(.72,.74,1.06,.3,0,0,0),KR_I(.90),KR_I(1)]];
 KR_ATK.forEach(t=>t.lin=true); // đòn đánh nội suy thẳng để vung liền mạch, không khựng ở mỗi khung
+KR_INSP.sm=KR_INSP2.sm=true; // nội suy cong liên tục: không dừng lại ở từng khung
 const KR_UP=new THREE.Vector3(-.6,0,-.8); // hướng các ngón khi giơ cao
-const krKey=(K,t)=>{let a=K[0],b=K[0],u=0;for(let i=1;i<K.length;i++){a=K[i-1];b=K[i];u=1;if(t<=b[0]){u=cl((t-a[0])/(b[0]-a[0]),0,1);if(!K.lin)u=ease(u);break}}
+const krKey=(K,t)=>{let a=K[0],b=K[0],u=0;for(let i=1;i<K.length;i++){a=K[i-1];b=K[i];u=1;if(t<=b[0]){u=cl((t-a[0])/(b[0]-a[0]),0,1);if(!K.lin&&!K.sm)u=ease(u);break}}
+  if(K.sm){const i=K.indexOf(b),p=K[i-2]||a,n=K[i+1]||b,dt=b[0]-a[0],u2=u*u,u3=u2*u;
+    const sl=(x,y,z,j)=>{const d0=(y[j]-x[j])/(y[0]-x[0]||1),d1=(z[j]-y[j])/(z[0]-y[0]||1);return d0*d1>0?2*d0*d1/(d0+d1):0};
+    return{v:a.slice(1,10).map((q,j)=>(2*u3-3*u2+1)*q+(u3-2*u2+u)*dt*sl(p,a,b,j+1)+(3*u2-2*u3)*b[j+1]+(u3-u2)*dt*sl(a,b,n,j+1)),h:u<.5?a[10]:b[10]}}
   return{v:a.slice(1,10).map((q,j)=>q+(b[j+1]-q)*u),h:u<.5?a[10]:b[10]}};
 const _krw=new THREE.Vector3(),_kra=new THREE.Vector3(),_krb=new THREE.Vector3(),_krm=new THREE.Matrix4(),_krl=new THREE.Vector3(),_krq=new THREE.Quaternion(),_kre=new THREE.Euler();
 const krPos=(out,u,v,d)=>{const h=d*Math.tan(cam.fov*Math.PI/360);return out.set((u-.5)*2*h*16/9,(.5-v)*2*h,-d)};
 function karambitFx(G,ku,a,k,type,insp){
   let q={v:KR_IDLE,h:0};
   if(k>=0)q=krKey(KR_ATK[type===1?2:KNF.alt],k);
-  else if(insp>=0){const r=krKey(ku.iv?KR_INSP2:KR_INSP,insp*4.8),w=vm.inspW;q={v:KR_IDLE.map((c,i)=>i===6?r.v[i]:c+(r.v[i]-c)*w),h:w>.5?r.h:0}}
+  else if(insp>=0){const r=krKey(ku.iv?KR_INSP2:KR_INSP,insp*KR_DUR),w=vm.inspW;q={v:KR_IDLE.map((c,i)=>i===6?r.v[i]:c+(r.v[i]-c)*w),h:w>.5?r.h:0}}
   else if(vm.draw<1)q=krKey(KR_DRAW,vm.draw);
-  const h=q.h,v=q.v,H=[ku.ki,ku.kh,ku.kc,ku.ki,ku.ki,ku.ki][h];ku.kc.scale.set(1.2,1.5,1.2);a.userData.long=1.45;H.visible=true;ku.hk.visible=false;ku.rig.quaternion.identity();if(h!==1){H.rotation.set(h===3?Math.PI:0,0,0);H.position.set(0,0,h===3?-.016:0)}
+  const h=q.h,v=q.v,H=[ku.ki,ku.kh,ku.kc,ku.ki,ku.ki,ku.ki][h];ku.kc.scale.set(1,1,1);a.userData.long=1.45;H.visible=true;ku.hk.visible=false;ku.rig.quaternion.identity();if(h!==1){H.rotation.set(h===3?Math.PI:0,0,0);H.position.set(0,0,h===3?-.016:0)}
   ku.wb.visible=true;
   if(h===5){ // giơ cao bổ xuống: ngón cái + vòng ở trên, lưỡi chúc xuống, cổ tay phía dưới bên phải
     _bfp.set(0,-1,0);_krl.copy(KR_UP).normalize();_kc.crossVectors(_bfp,_krl);
     H.quaternion.setFromRotationMatrix(_krm.makeBasis(_bfp,_krl,_kc));
-    G.quaternion.setFromAxisAngle(_ky,-Math.PI/2).premultiply(H.quaternion);G.position.set(-.015,.022,-.008).applyQuaternion(H.quaternion);a.userData.drop=.22;
+    G.quaternion.setFromAxisAngle(_ky,-Math.PI/2).premultiply(H.quaternion);G.position.set(-.005,.022,-.008).applyQuaternion(H.quaternion);a.userData.drop=.22;
   }else if(h===4){ // cầm với lưỡi chìa phía ngón cái (chém trái tay và thế bổ)
-    H.rotation.set(0,Math.PI,0);G.quaternion.setFromAxisAngle(_ky,Math.PI/2);G.position.set(.015,.022,.008);a.userData.drop=.22;
+    H.rotation.set(0,Math.PI,0);G.quaternion.setFromAxisAngle(_ky,Math.PI/2);G.position.set(.005,.022,.008);a.userData.drop=.22;
   }else if(h===0||h===3){ // cầm ngược: lưỡi chìa phía ngón út; thế bổ thì móc lưỡi quay xuống
     G.quaternion.setFromAxisAngle(_ky,-Math.PI/2);
     if(h===3)G.quaternion.premultiply(_bfq2.setFromAxisAngle(_kx,Math.PI));
-    G.position.set(-.015,h===3?-.022:.022,-.008);a.userData.drop=.22;if(h===3)a.userData.long=2;
+    G.position.set(-.005,h===3?-.022:.022,-.008);a.userData.drop=.22;if(h===3)a.userData.long=2;
   }else if(h===1){ // xỏ vòng vào ngón trỏ rồi quay trong mặt phẳng màn hình
     const {p}=ku.spin,th=v[6]*Math.PI/180;
     _bfp.set(-Math.cos(th),-Math.sin(th),0);_kc.set(0,0,1);
@@ -4880,12 +4890,17 @@ function karambitFx(G,ku,a,k,type,insp){
     a.userData.drop=.3;
   }else{ // khoe dao: cán đứng, lưỡi cong xuống dưới bên trái
     _krm.makeBasis(_bfp.set(0,0,-1),_kc.set(-1,0,0),_ky);G.quaternion.setFromRotationMatrix(_krm);
-    G.position.set(-.012,0,0);
-    _krq.setFromAxisAngle(_kz,-.42);G.position.sub(_kc.set(-.012,-.04,0)).applyQuaternion(_krq).add(_kc);G.quaternion.premultiply(_krq); // lưỡi chĩa chéo xuống tráia.userData.drop=.45;
+    G.position.set(-.012,0,-.035);
+    _krq.setFromAxisAngle(_kz,-.42);G.position.y+=.008;G.position.sub(_kc.set(-.012,-.04,0)).applyQuaternion(_krq).add(_kc);G.quaternion.premultiply(_krq);H.quaternion.copy(_krq);H.position.copy(_kc).negate().applyQuaternion(_krq).add(_kc); // lưỡi chĩa chéo xuống tráia.userData.drop=.45;
   }
   // cổ tay: đặt đúng chỗ lòng bàn tay kết thúc, cẳng tay đi theo trục bàn tay
   a.position.fromArray(H.userData.wp).multiply(H.scale).applyQuaternion(H.quaternion).add(H.position);
   ku.wd=_krw.fromArray(H.userData.wd).multiply(H.scale).applyQuaternion(H.quaternion).normalize();
+  if(h===2)ku.wd.copy(_krw.fromArray(H.userData.wd).normalize()); // cẳng tay vẫn đi xuống dưới
+  // đổi thế tay khi inspect: chuyển dao mượt trong 0.14s thay vì nhảy
+  if(ku.lh!==h){ku.bt=insp>=0&&ku.lp?vm.t:null;if(ku.bt!==null){ku.bp=ku.lp.clone();ku.bq=ku.lq.clone()}ku.lh=h}
+  if(insp>=0&&ku.bt!=null){const e=ease(cl((vm.t-ku.bt)/.14,0,1));if(e<1){G.position.lerpVectors(ku.bp,_bfp.copy(G.position),e);G.quaternion.slerpQuaternions(ku.bq,_krq.copy(G.quaternion),e)}}
+  (ku.lp||(ku.lp=new THREE.Vector3())).copy(G.position);(ku.lq||(ku.lq=new THREE.Quaternion())).copy(G.quaternion);
   if(k>=0)a.userData.long=1.9;ku.kl.visible=v[8]<.98;ku.kpose=v;
 }
 // ---- M9 Bayonet (theo video CS2). Khung: [t, u, v, hướng lưỡi [x,y,z], mặt trước bàn tay [x,y,z], góc xoay dao trong tay (độ), tay trái ẩn 0..1, lật dao khi rút (độ)]
@@ -5068,7 +5083,7 @@ let vmKey='',vmTip=null,mfT=0;
 const VMC={};
 // ---- Inspect: đường cong Catmull-Rom qua các khung [t, x, y, z, rx, ry, rz] (độ lệch so với tư thế cầm) ----
 const TAU=Math.PI*2;
-const inspDur=()=>P.kf?(!P.tzH&&knifeModel()==='butterfly'?BF_DUR:!P.tzH&&(knifeModel()==='bayonet'||knifeModel()==='knife')?BY_DUR:4.8):P.nm?2.8:4.4;
+const inspDur=()=>P.kf?(!P.tzH&&knifeModel()==='butterfly'?BF_DUR:!P.tzH&&(knifeModel()==='bayonet'||knifeModel()==='knife')?BY_DUR:!P.tzH&&knifeModel()==='karambit'?KR_DUR:4.8):P.nm?2.8:4.4;
 const INSP_G=[ // súng: nâng lên → nghiêng khoe một bên → lật khoe mặt trên → hướng nòng lên → khoe bên còn lại → hạ về
   [0,0,0,0,0,0,0],
   [.10,-.07,.04,.05,.18,-.15,.10],
@@ -5693,7 +5708,7 @@ function vmUpdate(dt){
     const h0=ud.hL0||new THREE.Vector3(),H=[h0.x,h0.y,h0.z],add=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z],C=rl.chg,out=add(H,-.1,-.34,.14),Cp=add(C,-.012,.048,.012),pm=rl.mag[1]>h0.y+.04?add(rl.mag,0,.11,0):add(rl.mag,0,-.22,-.05);
     const pull=rlSeg(rp,.78,.855)-rlSeg(rp,.87,.895); // kéo ra sau rồi thả
     let K;
-    if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(w.mag-w.ammo,w.res)),d=.62/n;
+    if(shells){const port=[0,h0.y-.005,h0.z*.35],n=Math.max(1,Math.min(w.mag-w.ammo,rsvN(w))),d=.62/n;
       K=[[0,H],[.08,port]];for(let i=0;i<n;i++){const t=.08+i*d;K.push([t+d*.45,out],[t+d*.82,add(port,0,-.035,0),1],[t+d,port])}
       K.push([.78,C],[.855,add(C,0,0,.09)],[.9,C],[1,H]);
       const q=rlPath(K,rp),i=Math.floor((rp-.08)/d),u=(rp-.08)/d-i;
@@ -5732,7 +5747,7 @@ function vmUpdate(dt){
     let q;
     if(w.k==='r8'){ // lắc ổ quay ra, đổ vỏ, nhét từng viên, đóng lại
       if(!ud.sl){const g=ud.sl=new THREE.Group(),b=new THREE.MeshLambertMaterial({color:0xc9a24a});for(let i=0;i<6;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.032,8),b),a=i*Math.PI/3;c.rotation.x=Math.PI/2;c.position.set(Math.cos(a)*.017,Math.sin(a)*.017,0);g.add(c)}m.add(g)}
-      const o=rlSeg(rp,.08,.17)-rlSeg(rp,.86,.93),cx=-.059,cy=-.04,n=Math.max(1,Math.min(6,w.mag-w.ammo,w.res)),d=.54/n,at=[cx,cy-.02,.025],low=A(H,-.05,-.22,.1),K=[[0,H],[.08,[-.04,-.03,-.06]],[.18,A(at,-.04,0,0)]];
+      const o=rlSeg(rp,.08,.17)-rlSeg(rp,.86,.93),cx=-.059,cy=-.04,n=Math.max(1,Math.min(6,w.mag-w.ammo,rsvN(w))),d=.54/n,at=[cx,cy-.02,.025],low=A(H,-.05,-.22,.1),K=[[0,H],[.08,[-.04,-.03,-.06]],[.18,A(at,-.04,0,0)]];
       for(let i=0;i<n;i++){const t=.28+i*d;K.push([t+d*.4,low],[t+d*.8,A(at,0,-.015,.035),1],[t+d,at])}
       K.push([.86,[-.07,-.04,-.05]],[.93,[-.035,-.02,-.07]],[1,H]);q=rlPath(K,rp);
       if(ud.cyl){ud.cyl.rotation.z=o*2;ud.cyl.position.x=-o*.025;
@@ -5763,7 +5778,7 @@ function vmUpdate(dt){
       if(g.hp)g.hp.visible=!(i===0&&e>.6); // tay trái rời súng để thay băng
       if(!(rp>0))g.mg.position.set(0,0,0);g.mg.visible=true;
       const empty=w&&w.ammo===0&&rp<.82;g.slide.position.z=(empty?1:shot)*.045})}
-  if(shells&&rp>.08&&rp<.7){const n=Math.max(1,Math.min(w.mag-w.ammo,w.res));gun.position.y+=Math.sin((rp-.08)/(.7-.08)*n%1*Math.PI)*.008}
+  if(shells&&rp>.08&&rp<.7){const n=Math.max(1,Math.min(w.mag-w.ammo,rsvN(w)));gun.position.y+=Math.sin((rp-.08)/(.7-.08)*n%1*Math.PI)*.008}
   const dfn=B.defuser==='me'&&B.prog>0&&!dead&&!roundOver;
   if(dfn){if(!vm.dm||vm.dm.parent!==gun){vm.dm=vmDefuse();gun.add(vm.dm)}if(m)m.visible=false;gun.position.set(CFG.vm.x,CFG.vm.y-.14,CFG.vm.z-.32);gun.rotation.set(0,0,0);
     const c=(B.prog%1.25)/1.25,p=ease(cl(c/.75,0,1))*(1-ease(cl((c-.8)/.2,0,1)));
@@ -6760,7 +6775,7 @@ function update(dt){
   {const w0=wp(),rs=w0&&P.sprayT>w0.rof+.12;const hr=w0&&w0.single?3:0;P.pp*=Math.exp(-dt*(rs?8:hr)); // đang bóp cò: súng liên thanh không tự hồi tâm, súng bắn phát một hồi một phần
   P.py*=Math.exp(-dt*(rs?8:hr));P.inacc=Math.max(0,P.inacc-dt*(rs?.12:.04));if(w0&&P.sprayT>w0.rof+.3)P.shots=0}
   {const w=!P.kf&&!P.nm&&!P.c4&&wp();if(w&&!dead&&reloadT<=0&&cd<=0&&w.ammo<=0&&w.res>0)reload()}
-  if(reloadT>0){reloadT-=dt;if(reloadT<=0){const w=wp(),n=Math.min(w.mag,w.res);w.res-=n;w.ammo=n;hud()}}
+  if(reloadT>0){reloadT-=dt;if(reloadT<=0){const w=wp();if(isTube(w)){const n=Math.min(w.mag,w.res);w.res-=n;w.ammo=n}else if(w.res>0){w.res--;w.ammo=w.mag} /* bỏ băng cũ, lắp băng đầy */ hud()}}
   if(P.tzT>0){const o=Math.ceil(P.tzT);P.tzT=Math.max(0,P.tzT-dt);if(Math.ceil(P.tzT)!==o)hud()}
   holdAim();
   if(firing&&cd<=0&&!busy&&frz<=0&&wlk<=0){if(P.kf){if(P.tzH)taserHit();else knifeHit(false)}else if(P.nm||P.c4){}else if(wp().ammo>0&&reloadT<=0&&!(wp().cyc>0))shoot()}
@@ -8447,9 +8462,12 @@ const DEVLOG=[
     ['Stickers','Stickers now belong to a skin instead of a gun. Old stickers move to the equipped skin, or return to your inventory if the gun has none. Selling a skin also returns its stickers.'],
     ['Pistol reloads','The left hand now swaps magazines, including both Dual Berettas mags. Magazine positions on the CZ75 and Tec-9 are fixed.'],
     ['R8 reload','The cylinder swings out and rounds load one at a time, so reload time depends on how many you need.'],
-    ['Knife inspects','Butterfly and Karambit each get a second inspect animation that alternates with the first. Better Karambit hand grip.'],
+    ['Karambit','Smaller knife with a fully curved body, held level across the hand. A second inspect animation alternates with the first, with a better hand grip.'],
     ['HE grenade','Much stronger up close but a smaller blast: radius down from 8 m to 2.5 m, and it ignores armor. Damage: 75 at the centre, 50 at 0.5 m, 30 at 1 m, 15 at 1.5 m, 5 at 2 m.'],
-    ['Smoke fix','Smoke now flows around crates and pillars instead of leaving a whole corner empty. Walls still stop it.']
+    ['Smoke fix','Smoke now flows around crates and pillars instead of leaving a whole corner empty. Walls still stop it.'],
+    ['Karambit fixes','The knife no longer clips through the hand during inspect, both inspect animations end smoothly, and the tip now points almost level when held.'],
+    ['Armor and limbs','Armor no longer reduces your bullet damage to legs and arms, and those hits do not wear it down. The outer edges of the torso count as arms. Bot bullets are unchanged.'],
+    ['Spare magazines','Reserve ammo is now counted in magazines. Reloading discards the rounds left in the old one. Shell-by-shell shotguns still count shells.']
   ]},
   {v:'0.04',date:'31/12/2026',title:'Utility, wallbang and fixes',items:[['Online rating','Guests now receive the host’s stats for rating, and real players are marked on the scoreboard.'],['Retakes and angles','Defenders rotate when two attackers are spotted near a site, wait for teammates before retaking, and check more corners.'],['Site entry','Attackers wait for utility to land, send the opener in first and the bomb carrier and AWPer last, then check and hold defender angles.'],['Changing sites','Attackers who lose two players before the go call switch to the other site.'],['Attack plan fix','Teams without a designated in-game leader now get a plan too.'],['Spectator view','You now see the hands, gun, health, armor, items and money of the player you spectate.'],['Smoke and flash','Smoke lasts 3 s longer, draws over water, and HE clears it more evenly.'],['Wallbang','Less penetration than before, but much higher damage through walls.'],['Bots','Flashed bots back away instead of standing still.'],['Movement','You can no longer climb onto floating blocks from below.'],['Spectating and bomb','Ping works while spectating. Attackers see a marker on the dropped C4.'],['Custom and training','You can buy up to 9 smokes in the training range. In the Custom map overhead view, press Enter to fly there.']]},
   {v:'0.03',date:'31/12/2026',title:'Reloads, bolt-actions and movement',items:[
@@ -9087,6 +9105,10 @@ applyCfg();
 // ===== Bổ sung: M249, âm thanh, hiệu ứng đạn, ping & lệnh bot, Deathmatch, Gun Game, thử skin =====
 Object.assign(WDEF.m249,{dmg:30,mag:100,res:200,rl:5,v:195,pen:.75,spr:.015,rof:.085});
 Object.assign(WDEF.negev,{dmg:22,pen:.58,rof:.085,mag:120,res:200,spr:.028,rl:5.7});
+// đạn dự trữ tính theo số băng (shotgun nạp từng viên vẫn tính theo viên)
+const rsvN=w=>isTube(w)?w.res:(w.res>0?w.mag:0);
+for(const d of Object.values(WDEF))if(d.mag>0&&!isTube(d))d.res=Math.ceil(d.res/d.mag);
+P.slots&&P.slots.forEach(w=>w&&(w.res=WDEF[w.k].res));
 function gunSfx(k,snd,x,z){const me=x===undefined,m=me?1:1.5,n=(d,v,f,q)=>sfxN(d,v*m,f,x,z,q),t=(f,d,y,v,l)=>sfx(f,d,y,v*m,l,x,z);
  if(['m4s','usp','mp5'].includes(k)){n(.05,.2,3200,3);n(.11,.14,900,1.5)}
  else if(k==='ak'){n(.045,.55,2400,1.2);n(.18,.5,600,.7);t(140,.13,'sawtooth',.13,.35)}
