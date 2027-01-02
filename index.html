@@ -1658,9 +1658,11 @@ function loadMap(id){
   SITES.forEach((s,i)=>{const pc=th?th.site:D.sites[i].pc;floorPatch(s.x,s.z,12,12,pc[0],.03);floorPatch(s.x,s.z,2,12,pc[1],.032);floorPatch(s.x,s.z,12,2,pc[1],.032)});
   D.build(th);
   const ex0=walls.length;
+  NAVGEN=true;
   addExtras();
   addCorners();
   const added=walls.slice(ex0);
+  NAVGEN=false;
   rebuildSiteMarkers();
   buildNavMesh();
   placeSiteSigns();
@@ -1870,7 +1872,56 @@ function walkOK(ax,az,ay,bx,bz,by){
   }
   return Math.abs(y-by)<.3;
 }
-const NG=3,NAV=[],NAVL=[];let NN=29,N0=-42; // lưới navmesh: đổi theo kích thước map
+// ---- Bot nhảy qua vật thấp và trèo thang: liên kết đặc biệt trong navmesh + chuyển động dựng sẵn b.tv ----
+const HOP_H=1.3; // vật cao nhất bot nhảy qua được
+function hopOK(a,b){
+  const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),n=Math.ceil(d/.2);let top=0,len=0;
+  for(let s=0;s<=n;s++){
+    const x=a.x+dx*s/n,z=a.z+dz*s/n;let hit=false;
+    for(const o of aabbs){
+      if(!(x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3)||o.h<=a.y+STEP)continue;
+      if(o.y0>=a.y+3)continue;
+      if(o.y0>a.y+.1||o.h>a.y+HOP_H)return 0; // tường cao hoặc có lanh tô chắn đầu
+      hit=true;top=Math.max(top,o.h);
+    }
+    if(hit)len+=d/n;
+  }
+  return len>0&&len<=2.4?top:0;
+}
+function addSpecialNav(){
+  const link=(a,b,v)=>{(a.sp||(a.sp={}))[b.id]=v;if(!a.nb.includes(b))a.nb.push(b)};
+  for(const n of NAVL.slice())for(const d of [[1,0],[0,1],[1,1],[1,-1],[2,0],[0,2]]){
+    const i=n.i+d[0],j=n.j+d[1];if(i<0||j<0||i>=NN||j>=NN)continue;
+    for(const m of NAV[i*NN+j]){if(n.nb.includes(m)||Math.abs(n.y-m.y)>.1)continue;const h=hopOK(n,m);if(h){link(n,m,{type:'hop',top:h});link(m,n,{type:'hop',top:h})}}
+  }
+  for(const l of LADDERS){
+    const add=(x,z,y)=>{const i=Math.max(0,Math.min(NN-1,Math.round((x-N0)/NG))),j=Math.max(0,Math.min(NN-1,Math.round((z-N0)/NG))),n={x,z,y,i,j,id:NAVL.length,nb:[]};NAV[i*NN+j].push(n);NAVL.push(n);return n};
+    const near=NAVL.slice(),foot=add(l.x,l.z,0),top=add(l.x+l.nx*1.1,l.z+l.nz*1.1,l.h);
+    for(const m of near)for(const e of [foot,top])if(Math.abs(m.y-e.y)<.3&&Math.hypot(m.x-e.x,m.z-e.z)<4.6&&segClear(e.x,e.z,m.x,m.z,.3,e.y)){e.nb.push(m);m.nb.push(e)}
+    link(foot,top,{type:'lad',L:l});link(top,foot,{type:'lad',L:l});
+  }
+}
+function startMove(b,to,sp){
+  const p=b.g.position,y0=b.gy||0,d=Math.hypot(to.x-p.x,to.z-p.z),v={type:sp.type,x0:p.x,z0:p.z,y0,x1:to.x,z1:to.z,y1:to.y,t:0,px:p.x,pz:p.z};
+  if(sp.type==='hop'){v.T=Math.max(.6,d/4.5);v.up=Math.max(.9,sp.top-y0+.35)}
+  else if(sp.type==='lad'){v.T=Math.abs(to.y-y0)/3.2+.35;v.L=sp.L}
+  else v.T=Math.max(.15,Math.sqrt(Math.abs(to.y-y0)/9)); // rơi xuống
+  b.tv=v;
+}
+function moveTick(b,dt){
+  const v=b.tv,p=b.g.position;
+  if(Math.hypot(p.x-v.px,p.z-v.pz)>1.5){b.tv=null;return} // bot đã bị đặt lại chỗ khác (round mới)
+  v.t+=dt;const u=Math.min(1,v.t/v.T);let k=u,y=v.y0+(v.y1-v.y0)*u;
+  if(v.type==='hop')y+=4*v.up*u*(1-u);
+  else if(v.type==='fall')y=v.y0+(v.y1-v.y0)*u*u;
+  else{const c=1-.35/v.T,up=v.y1>v.y0; // thang: lên thì leo trước rồi bước vào, xuống thì bước ra rồi tụt
+    k=up?Math.max(0,(u-c)/(1-c)):Math.min(1,u/(1-c));
+    y=v.y0+(v.y1-v.y0)*(up?Math.min(1,u/c):Math.max(0,(u-(1-c))/c));
+    b.g.rotation.y=Math.atan2(v.L.nx,v.L.nz)}
+  p.x=v.px=v.x0+(v.x1-v.x0)*k;p.z=v.pz=v.z0+(v.z1-v.z0)*k;b.gy=y;
+  if(u>=1){b.gy=v.y1;b.tv=null;b.stT=0;b.nvT=0;b.nvC=0}
+}
+const NG=3,NAV=[],NAVL=[];let NAVGEN=false; // true khi đang sinh bản đồ: giữ nguyên bố cục cũlet NN=29,N0=-42; // lưới navmesh: đổi theo kích thước map
 function buildNavMesh(){
   NAV.length=0;NAVL.length=0;
   for(let i=0;i<NN;i++)for(let j=0;j<NN;j++){
@@ -1888,6 +1939,7 @@ function buildNavMesh(){
     if(i<0||j<0||i>=NN||j>=NN)continue;
     for(const m of NAV[i*NN+j])if(walkOK(n.x,n.z,n.y,m.x,m.z,m.y)&&walkOK(m.x,m.z,m.y,n.x,n.z,n.y)){n.nb.push(m);m.nb.push(n)}
   }
+  if(!NAVGEN)addSpecialNav();
   if(MAPD){const a=nearNode(MAPD.spawn.T.x,MAPD.spawn.T.z,0);if(a){a.r=true;const q=[a];for(let k=0;k<q.length;k++)for(const m of q[k].nb)if(!m.r){m.r=true;q.push(m)}}}
 }
 function nearNode(x,z,y){
@@ -1938,6 +1990,14 @@ function findPath(x,z,tx,tz,y,ty,hz){
   return path.reverse();
 }
 function navStep(b,tx,tz,sp,dt,ty){
+  if(b.tv)return;
+  // thỉnh thoảng bot đi ngang thang sẽ trèo lên canh một lúc (mỗi round tối đa một lần xét)
+  if(b.perch&&(performance.now()>b.perch.until||B.planted||b.alert>0))b.perch=null;
+  if(!b.perch&&b.perchR!==round&&!B.planted&&!roundOver&&!b.alert&&B.holder!==b){
+    const L=LADDERS.find(l=>Math.hypot(l.x-b.g.position.x,l.z-b.g.position.z)<9);
+    if(L){b.perchR=round;if(Math.random()<.35)b.perch={L,until:performance.now()+14000}}
+  }
+  if(b.perch){const L=b.perch.L;tx=L.x+L.nx*1.1;tz=L.z+L.nz*1.1;ty=L.h}
   const p=b.g.position,d=Math.hypot(tx-p.x,tz-p.z),gy=b.gy||0,hy=ty!=null;
   if(d<.6&&(!hy||Math.abs(ty-gy)<1))return;
   let gx=tx,gz=tz;
@@ -1954,8 +2014,10 @@ function navStep(b,tx,tz,sp,dt,ty){
     if(!b.nvp||b.nvK!==key||b.nvT<=0){b.nvK=key;b.nvT=.8;b.nvp=findPath(p.x,p.z,tx,tz,gy,hy?ty:null,hz)}
     const path=b.nvp;
     if(path&&path.length){
-      while(path.length>1&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<1.6&&Math.abs(path[0].y-gy)<1)path.shift();
-      let k=0;for(let i=1;i<Math.min(path.length,5);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.5,gy)&&!hzCross(hz,p.x,p.z,path[i].x,path[i].z))k=i;
+      while(path.length>1&&!(path[0].sp&&path[0].sp[path[1].id])&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<1.6&&Math.abs(path[0].y-gy)<1)path.shift();
+      const sl=path.length>1&&path[0].sp&&path[0].sp[path[1].id];
+      if(sl&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<.5&&Math.abs(path[0].y-gy)<1){startMove(b,path[1],sl);b.nvp=null;return}
+      let k=0;for(let i=1;i<Math.min(path.length,5)&&!(path[i-1].sp&&path[i-1].sp[path[i].id]);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.5,gy)&&!hzCross(hz,p.x,p.z,path[i].x,path[i].z))k=i;
       gx=path[k].x;gz=path[k].z;
       if(path.length===1&&Math.hypot(gx-p.x,gz-p.z)<.7){gx=tx;gz=tz}
     }
@@ -3024,6 +3086,7 @@ function netStep(b,dt){const q=b.nb;
     b.g.rotation.y=a.r+Math.atan2(Math.sin(c.r-a.r),Math.cos(c.r-a.r))*u}
   animBot(b,dt)}
 function animBot(b,dt){
+  if(b.tv)moveTick(b,dt);
   const p=b.g.position;
   if(b.px===undefined){b.px=p.x;b.pz=p.z}
   const m=Math.hypot(p.x-b.px,p.z-b.pz);b.px=p.x;b.pz=p.z;
@@ -3188,6 +3251,7 @@ function los(a,b,dist,ns){
 }
 const BOT_SPD=1.38; // 3,4 (bot chạy) x 1,38 = 4,7, chậm hơn nhẹ người chơi cầm súng trường (5,2)
 function stepBot(b,dx,dz,sp,dt){
+  if(b.tv)return;
   sp*=BOT_SPD;
   const l=Math.hypot(dx,dz)||1,p=b.g.position,hz=hzList(b);
   let ux=dx/l,uz=dz/l;
@@ -3205,7 +3269,8 @@ function stepBot(b,dx,dz,sp,dt){
   }
   p.x+=ux*sp*dt;p.z+=uz*sp*dt;
   collide(p,.45,b.gy||0);
-  b.gy=GY(p.x,p.z,b.gy||0);
+  const oy=b.gy||0,ny=GY(p.x,p.z,oy);
+  if(oy-ny>.7)startMove(b,{x:p.x,z:p.z,y:ny},{type:'fall'});else b.gy=ny;
 }
 // Mô phỏng đường bay quả flash; trả về false nếu lúc nổ sẽ làm lóa đồng đội (kể cả người chơi)
 function flashSafe(b,p0,v0){
@@ -7030,7 +7095,7 @@ function update(dt){
     if(L&&frz<=0&&!busy){
       let fa=P.gy+P.y+(hold('fwd')?3.2:hold('back')?-3.2:0)*dt+(P.vy<0?-P.vy*dt:0);fa=Math.max(P.gy,Math.min(L.h,fa));
       P.y=fa-P.gy;P.vy=0;
-      if(fa>=L.h){P.x=L.x-L.nx*1.1;P.z=L.z-L.nz*1.1;P.gy=L.h;P.y=0}
+      if(fa>=L.h){P.x=L.x+L.nx*1.1;P.z=L.z+L.nz*1.1;P.gy=L.h;P.y=0}
     }
   }
   cd-=dt;kick=0;P.sprayT=(P.sprayT||0)+dt;
