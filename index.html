@@ -1922,6 +1922,36 @@ function moveTick(b,dt){
   if(u>=1){b.gy=v.y1;b.tv=null;b.stT=0;b.nvT=0;b.nvC=0}
 }
 const NG=3,NAV=[],NAVL=[];let NAVGEN=false; // true khi đang sinh bản đồ: giữ nguyên bố cục cũlet NN=29,N0=-42; // lưới navmesh: đổi theo kích thước map
+// lối hẹp lọt giữa các mắt lưới 3 m làm navmesh bị chia vùng -> bot không tìm được đường, húc vào tường. Dò lưới mịn 0,5 m để nối lại
+function bridgeNav(){
+  const C=.5,X0=N0-1.5,W=Math.round(((NN-1)*NG+3)/C)+1,free=new Int8Array(W*W);
+  const cell=n=>Math.round((n.x-X0)/C)*W+Math.round((n.z-X0)/C),pos=c=>({x:X0+(c/W|0)*C,z:X0+(c%W)*C});
+  const ok=c=>{if(!free[c]){const q=pos(c);free[c]=GY(q.x,q.z,0)===0&&!aabbs.some(a=>a.h>STEP&&a.y0<HEAD&&q.x>a.x0-.46&&q.x<a.x1+.46&&q.z>a.z0-.46&&q.z<a.z1+.46)?1:-1}return free[c]===1};
+  const flood=(n,set)=>{const st=[n];set.add(n);while(st.length)for(const q of st.pop().nb)if(!set.has(q)){set.add(q);st.push(q)}return set};
+  let main=new Set();const seen=new Set();
+  for(const n of NAVL)if(!seen.has(n)){const c=flood(n,new Set());c.forEach(x=>seen.add(x));if(c.size>main.size)main=c}
+  const skip=new Set();
+  for(const n of NAVL.slice()){
+    if(main.has(n)||skip.has(n))continue;
+    const comp=flood(n,new Set()),goal=new Map(),from=new Map(),q=[];
+    for(const m of main)if(m.y===0)goal.set(cell(m),m);
+    for(const m of comp)if(m.y===0){from.set(cell(m),m);q.push(cell(m))}
+    let end=null;
+    for(let k=0;k<q.length&&end===null;k++){const c=q[k],i=c/W|0,j=c%W;
+      for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj,d=a*W+b;
+        if(a<0||b<0||a>=W||b>=W||from.has(d)||!ok(d))continue;
+        from.set(d,c);q.push(d);if(goal.has(d)){end=d;break}}}
+    if(end===null){comp.forEach(x=>skip.add(x));continue}
+    const cells=[];let c=end,start=null;while(typeof from.get(c)==='number'){cells.push(c);c=from.get(c)}start=from.get(c);cells.push(c);cells.reverse();
+    let prev=start,at=0;const link=(a,b)=>{if(!a.nb.includes(b)){a.nb.push(b);b.nb.push(a)}};
+    while(at<cells.length-1){
+      let nx=at+1;for(let t=at+2;t<cells.length&&t<=at+8;t++){const a=pos(cells[at]),b=pos(cells[t]);if(segClear(a.x,a.z,b.x,b.z,.45,0))nx=t}
+      at=nx;let m=goal.get(cells[at]);
+      if(!m){const o=pos(cells[at]),i=Math.max(0,Math.min(NN-1,Math.round((o.x-N0)/NG))),j=Math.max(0,Math.min(NN-1,Math.round((o.z-N0)/NG)));m={x:o.x,z:o.z,y:0,i,j,id:NAVL.length,nb:[]};NAV[i*NN+j].push(m);NAVL.push(m)}
+      link(prev,m);prev=m}
+    flood(start,new Set()).forEach(x=>main.add(x));
+  }
+}
 function buildNavMesh(){
   NAV.length=0;NAVL.length=0;
   for(let i=0;i<NN;i++)for(let j=0;j<NN;j++){
@@ -1939,7 +1969,7 @@ function buildNavMesh(){
     if(i<0||j<0||i>=NN||j>=NN)continue;
     for(const m of NAV[i*NN+j])if(walkOK(n.x,n.z,n.y,m.x,m.z,m.y)&&walkOK(m.x,m.z,m.y,n.x,n.z,n.y)){n.nb.push(m);m.nb.push(n)}
   }
-  if(!NAVGEN)addSpecialNav();
+  if(!NAVGEN){addSpecialNav();bridgeNav()}
   if(MAPD){const a=nearNode(MAPD.spawn.T.x,MAPD.spawn.T.z,0);if(a){a.r=true;const q=[a];for(let k=0;k<q.length;k++)for(const m of q[k].nb)if(!m.r){m.r=true;q.push(m)}}}
 }
 function nearNode(x,z,y){
@@ -1949,7 +1979,7 @@ function nearNode(x,z,y){
     const i=gi+di,j=gj+dj;if(i<0||j<0||i>=NN||j>=NN)continue;
     for(const n of NAV[i*NN+j]){
       const d=Math.hypot(n.x-x,n.z-z)+(hy?Math.abs(n.y-y)*4:0);
-      if(d<bd&&segClear(x,z,n.x,n.z,.3,hy?y:n.y)){bd=d;best=n}
+      const pen=d+(n.r?0:1000);if(pen<bd&&segClear(x,z,n.x,n.z,.2,hy?y:n.y)){const sc=pen+(segClear(x,z,n.x,n.z,.44,hy?y:n.y)?0:6);if(sc<bd){bd=sc;best=n}}
     }
   }
   if(!best)for(const n of NAVL){const d=Math.hypot(n.x-x,n.z-z)+(hy?Math.abs(n.y-y)*4:0);if(d<bd){bd=d;best=n}}
@@ -1992,8 +2022,9 @@ function findPath(x,z,tx,tz,y,ty,hz){
 function navStep(b,tx,tz,sp,dt,ty){
   if(b.tv)return;
   // thỉnh thoảng bot đi ngang thang sẽ trèo lên canh một lúc (mỗi round tối đa một lần xét)
-  if(b.perch&&(performance.now()>b.perch.until||B.planted||b.alert>0))b.perch=null;
-  if(!b.perch&&b.perchR!==round&&!B.planted&&!roundOver&&!b.alert&&B.holder!==b){
+  const svg=botSaving(b);
+  if(b.perch&&(performance.now()>b.perch.until||B.planted||b.alert>0||svg))b.perch=null;
+  if(!b.perch&&!svg&&b.perchR!==round&&!B.planted&&!roundOver&&!b.alert&&B.holder!==b){
     const L=LADDERS.find(l=>Math.hypot(l.x-b.g.position.x,l.z-b.g.position.z)<9);
     if(L){b.perchR=round;if(Math.random()<.35)b.perch={L,until:performance.now()+14000}}
   }
@@ -2007,23 +2038,24 @@ function navStep(b,tx,tz,sp,dt,ty){
   if(th){const hd=Math.hypot(th.x-p.x,th.z-p.z);if(hd>=th.r&&hd<th.r+1.5){b.g.rotation.y=Math.atan2(th.x-p.x,th.z-p.z);b.stT=0;return}}
   if(hz.length!==(b.hzN||0)){b.hzN=hz.length;b.nvT=0;b.nvC=0} // khói/lửa mới xuất hiện hoặc tan: tính lại đường
   b.nvC=(b.nvC||0)-dt;
-  if(b.nvC<=0){b.nvC=.3;b.nvOk=(!hy||Math.abs(ty-gy)<1.2)&&(d<1.5||segClear(p.x,p.z,tx,tz,d<5?.3:.5,gy))&&!hzCross(hz,p.x,p.z,tx,tz)}
+  if(b.nvC<=0){b.nvC=.3;b.nvOk=(!hy||Math.abs(ty-gy)<1.2)&&segClear(p.x,p.z,tx,tz,d<2.5?.2:.44,gy)&&!hzCross(hz,p.x,p.z,tx,tz)}
+  if(b.strict>0){b.strict-=dt;b.nvOk=false} // vừa bị kẹt: đi đúng từng mắt lưới, không đi tắt
   if(!b.nvOk){
     b.nvT=(b.nvT||0)-dt;
     const key=Math.round(tx/3)+','+Math.round(tz/3)+','+(hy?Math.round(ty):'');
     if(!b.nvp||b.nvK!==key||b.nvT<=0){b.nvK=key;b.nvT=.8;b.nvp=findPath(p.x,p.z,tx,tz,gy,hy?ty:null,hz)}
     const path=b.nvp;
     if(path&&path.length){
-      while(path.length>1&&!(path[0].sp&&path[0].sp[path[1].id])&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<1.6&&Math.abs(path[0].y-gy)<1)path.shift();
+      while(path.length>1&&!(path[0].sp&&path[0].sp[path[1].id])&&Math.abs(path[0].y-gy)<1&&(d2=>d2<.5||(!(b.strict>0)&&d2<1.6&&segClear(p.x,p.z,path[1].x,path[1].z,.44,gy)))(Math.hypot(path[0].x-p.x,path[0].z-p.z)))path.shift();
       const sl=path.length>1&&path[0].sp&&path[0].sp[path[1].id];
       if(sl&&Math.hypot(path[0].x-p.x,path[0].z-p.z)<.5&&Math.abs(path[0].y-gy)<1){startMove(b,path[1],sl);b.nvp=null;return}
-      let k=0;for(let i=1;i<Math.min(path.length,5)&&!(path[i-1].sp&&path[i-1].sp[path[i].id]);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.5,gy)&&!hzCross(hz,p.x,p.z,path[i].x,path[i].z))k=i;
+      let k=0;for(let i=1;i<Math.min(path.length,b.strict>0?1:5)&&!(path[i-1].sp&&path[i-1].sp[path[i].id]);i++)if(segClear(p.x,p.z,path[i].x,path[i].z,.44,gy)&&!hzCross(hz,p.x,p.z,path[i].x,path[i].z))k=i;
       gx=path[k].x;gz=path[k].z;
-      if(path.length===1&&Math.hypot(gx-p.x,gz-p.z)<.7){gx=tx;gz=tz}
+      if(path.length===1&&(d<3.5||Math.hypot(gx-p.x,gz-p.z)<.7)){gx=tx;gz=tz}
     }
   }
   b.stT=(b.stT||0)+dt;
-  if(b.stT>.7){const mv=Math.hypot(p.x-(b.stX||0),p.z-(b.stZ||0));b.stX=p.x;b.stZ=p.z;b.stT=0;b.stN=mv<.35?(b.stN||0)+1:0;if(b.stN>=2){b.stN=0;b.hunt=0;b.wp=b.ang=b.hold=b.sk=b.sp=null}if(mv<.35){b.nvT=0;b.nvC=0;b.jg=.35;b.jx=Math.random()<.5?1:-1}}
+  if(b.stT>.7){const mv=Math.hypot(p.x-(b.stX||0),p.z-(b.stZ||0));b.stX=p.x;b.stZ=p.z;b.stT=0;b.stN=mv<.35?(b.stN||0)+1:0;if(b.stN>=2){b.stN=0;b.hunt=0;b.wp=b.ang=b.hold=b.sk=b.sp=null}if(mv<.35){b.strict=2;b.nvT=0;b.nvC=0;b.jg=.35;b.jx=Math.random()<.5?1:-1}}
   let dx=gx-p.x,dz=gz-p.z;
   if(b.jg>0){b.jg-=dt;const l=Math.hypot(dx,dz)||1,ox=dx,oz=dz;dx=ox-oz/l*b.jx*2;dz=oz+ox/l*b.jx*2}
   b.g.rotation.y=Math.atan2(dx,dz);
@@ -3341,6 +3373,7 @@ function botSaving(b){
   if(b.mate&&ORDER==='save')return !roundOver;
   if(roundOver||!(b.lo&&b.lo.pr)||noSave(b.team))return false;
   if(b.team==='T'&&B.planted)return false;
+  if(b.team==='T'&&(b===planter()||(B.holder==='drop'&&b===bombFetcher()))&&B.rt>8)return false; // còn kịp giờ: người cầm bom vẫn cố đặt để lấy tiền
   if(b.team==='CT'&&B.planted&&B.t<(b.kit?5:10)-(b.df||0)+Math.max(0,Math.hypot(B.x-b.g.position.x,B.z-b.g.position.z)-2)/4)return true;
   if(retake&&aliveN('T')-aliveN('CT')<2)return false; // còn đánh lại được thì không giữ súng (kể cả đã định giữ trước đó)
   if(b.svN)return true;
@@ -3370,10 +3403,10 @@ function saveSpot(b){
   const now=performance.now(),p=b.g.position,th=saveThreats(b);
   const near=q=>Math.min(35,...th.map(e=>Math.hypot(e.x-q.x,e.z-q.z)));
   // giữ chỗ đã chọn; chỉ đổi khi hết giờ nấp hoặc biết có địch ở gần chỗ đó
-  if(b.sp&&!(b.sp.until&&now>b.sp.until)&&!(now>b.sp.chk&&near(b.sp)<12))return b.sp;
+  if(b.sp&&!(b.sp.until&&now>b.sp.until)&&!(now>b.sp.chk&&near(b.sp)<12)&&!hzAt(hzList(b),b.sp.x,b.sp.z))return b.sp;
   let best=null,bs=-1e9;
   const rate=(n,bonus)=>{
-    const d=Math.hypot(n.x-p.x,n.z-p.z);if(d<6||d>40)return;
+    const d=Math.hypot(n.x-p.x,n.z-p.z);if(d<6||d>40||hzAt(hzList(b),n.x,n.z))return;
     let cover=0;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!segClear(n.x,n.z,n.x+Math.cos(a)*1.4,n.z+Math.sin(a)*1.4,.2,n.y))cover++}
     let v=near(n)+Math.min(cover,4)*3-.3*d+bonus+Math.random()*3;
     if(near({x:(p.x+n.x)/2,z:(p.z+n.z)/2})<8)v-=10; // đường tới đó đi ngang chỗ nguy hiểm
@@ -3390,7 +3423,7 @@ function saveSpot(b){
 function saveIdle(b,dt,navS){
   const p=b.g.position,c=saveSpot(b),now=performance.now();
   if(Math.hypot(c.x-p.x,c.z-p.z)>1){navS(b,c.x,c.z,3.4,dt,c.y);return}
-  if(!c.got){c.got=true;c.until=now+1500+Math.random()*2000}
+  if(!c.got){c.got=true;c.until=now+600+Math.random()*900}
   // đang nấp: nhìn về nơi địch có thể tới và quét qua lại
   const f=b.call&&now-b.call.t<6000?b.call:b.lx!==undefined?{x:b.lx,z:b.lz}:SITES[b.site]||SITES[0];
   b.g.rotation.y=Math.atan2(f.x-p.x,f.z-p.z)+Math.sin(now/1100+p.x+p.z)*.8;
@@ -3489,7 +3522,7 @@ function dodge(b,dx,dz,near,far,sp,dt,step){
 }
 const moveAcc=v=>1-MOVE_PEN*Math.min(1,v/3);
 function botDefuse(b,dt){
-  if(!b.df)bombSnd('defuse',p.x,p.z);B.defuser=b;B.dfAt=b.dfT=performance.now();b.df+=dt;
+  if(!b.df)bombSnd('defuse',b.g.position.x,b.g.position.z);B.defuser=b;B.dfAt=b.dfT=performance.now();b.df+=dt;
   if(b.df>=(b.kit?5:10)){sfx(900,.4,'sine',.08);if(b.st)b.st.mn=Math.min(16000,(b.st.mn||0)+300);B.dby=b.st;endRound('CT','CT defused the bomb! CT wins',3500)}
 }
 // Xoay người có giới hạn tốc độ (rad/s). AI chỉ đặt hướng MUỐN nhìn (b.tw), thân người quay dần tới đó
@@ -3635,7 +3668,7 @@ function updateBot(b,dt,diff){
       if(!isT&&!B.planted){
         holdAngle(b,dt,navS,SITES[b.site],mapAngles().site[b.site].T);return;
       }
-      if(isT&&B.planted&&pro){ // sau khi đặt bom: giữ góc quanh bom; nghe tiếng gỡ thì ra ngăn
+      if(isT&&B.planted){ // sau khi đặt bom: giữ góc quanh bom; nghe tiếng gỡ thì ra ngăn
         if(performance.now()-B.dfAt<300){b.g.rotation.y=Math.atan2(B.x-p.x,B.z-p.z);if(!eyeSee(p.x,b.gy||0,p.z,B))navS(b,B.x,B.z,3.4,dt,B.y);return}
         const i=SITES.reduce((m,q,j)=>Math.hypot(q.x-B.x,q.z-B.z)<Math.hypot(SITES[m].x-B.x,SITES[m].z-B.z)?j:m,0);
         if(!b.pp){b.pp=true;b.ang=null;b.site=i}
@@ -3650,13 +3683,18 @@ function updateBot(b,dt,diff){
         if(b.ut&&Math.hypot(s.x-p.x,s.z-p.z)<26)botNade(b,s.x,s.z,['fl','he']);
       }
       b.wpT-=dt;
-      if(!b.wp||b.wpT<=0||Math.hypot(b.wp.x-p.x,b.wp.z-p.z)<1){for(let i=0;i<5;i++){b.wp=B.planted?bombSpot():siteSpot(b.site);if(Math.hypot(b.wp.x-p.x,b.wp.z-p.z)>(B.planted?3:7))break}b.wpT=8}
+      if(b.wp&&Math.hypot(b.wp.x-p.x,b.wp.z-p.z)<1){
+        if(b.wpW===undefined){b.wpW=1.5+Math.random()*2;b.wpF=b.g.rotation.y}
+        if((b.wpW-=dt)>0){b.g.rotation.y=b.wpF+Math.sin(performance.now()/900+p.x)*.6;return}
+        b.wp=null;
+      }
+      if(!b.wp||b.wpT<=0){b.wpW=undefined;for(let i=0;i<5;i++){b.wp=B.planted?bombSpot():siteSpot(b.site);if(Math.hypot(b.wp.x-p.x,b.wp.z-p.z)>(B.planted?3:7))break}b.wpT=8}
       navS(b,b.wp.x,b.wp.z,2.8,dt,b.wp.y);
     };
     // gấp: T chết hết hoặc chỉ còn dư khoảng 8 giây so với thời gian đi tới + gỡ
     const urgent=B.planted&&!isT&&(!aliveN('T')||B.t<(b.kit?5:10)+Math.hypot(B.x-p.x,B.z-p.z)/3.4+8);
     if(B.planted&&!isT&&!defOther(b)&&(urgent||Math.hypot(B.x-p.x,B.z-p.z)<6)){b.hunt=0;b.cvT=0;if(urgent)b.waitT=0}
-    const ps=isT&&!B.planted&&!roundOver&&b===planter()?SITES.reduce((m,q)=>Math.hypot(q.x-p.x,q.z-p.z)<Math.hypot(m.x-p.x,m.z-p.z)?q:m):null;
+    const ps=isT&&!B.planted&&!roundOver&&b===planter()?b.plS||(b.plS=SITES.reduce((m,q)=>Math.hypot(q.x-p.x,q.z-p.z)<Math.hypot(m.x-p.x,m.z-p.z)?q:m)):null; // chọn site gần nhất một lần, không đổi qua đổi lại giữa đường
     if(ps&&(Math.hypot(ps.x-p.x,ps.z-p.z)<ps.r+8||!aliveN('CT')||B.rt<40)){
       b.site=SITES.indexOf(ps);b.hunt=0;b.cvT=0;b.waitT=0;
       if(Math.hypot(ps.x-p.x,ps.z-p.z)>ps.r*.6)navS(b,ps.x,ps.z,3.4,dt);
@@ -8932,7 +8970,12 @@ const DEVLOG=[
     ['Lurkers','A lurking bot now watches the other side briefly, then rejoins the team.'],
     ['Smoke','Smoke now reaches right up to walls, and the radar stays visible while you are inside it.'],
     ['Buy menu layout','The buy menu sits below the top HUD and fits the screen. The dropped weapons panel is smaller.'],
-    ['Spectator sound','After you die, sounds are heard from the camera you are watching.']
+    ['Spectator sound','After you die, sounds are heard from the camera you are watching.'],
+    ['Bots stuck on walls','Fixed bots running into walls and staying there. Cut-off areas on Blizzard, Wreckage and Horus are now connected for bot pathfinding, bots keep clear of corners, and the bomb carrier no longer dithers between the two sites.'],
+    ['Saving bots','Bots saving a gun no longer climb a ladder and stand there, pause more briefly in hiding spots and leave spots covered by smoke or fire.'],
+    ['Bot defusing','Fixed an error that left a defusing bot standing still at the bomb.'],
+    ['Planting while saving','The T bot carrying the bomb now still tries to plant for the money while there is time, instead of hiding to save.'],
+    ['Bots going in circles','Much less turning back and forth on the spot. Bots pause to watch at patrol points, and after a plant attackers hold angles instead of circling the bomb.']
   ]},
   {v:'0.05',date:'01/01/2027',title:'1v1 viewer, timeouts, smarter bots and new skins',items:[
     ['1v1 viewer','Join a 1v1 room as a viewer (up to 4). See both players’ views, a utility camera and their stats, 3 s behind the match.'],
