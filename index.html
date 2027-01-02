@@ -2023,7 +2023,7 @@ function navStep(b,tx,tz,sp,dt,ty){
     }
   }
   b.stT=(b.stT||0)+dt;
-  if(b.stT>.7){const mv=Math.hypot(p.x-(b.stX||0),p.z-(b.stZ||0));b.stX=p.x;b.stZ=p.z;b.stT=0;b.stN=mv<.35?(b.stN||0)+1:0;if(b.stN>=2){b.stN=0;b.wp=b.ang=b.hold=b.sk=b.sp=null}if(mv<.35){b.nvT=0;b.nvC=0;b.jg=.35;b.jx=Math.random()<.5?1:-1}}
+  if(b.stT>.7){const mv=Math.hypot(p.x-(b.stX||0),p.z-(b.stZ||0));b.stX=p.x;b.stZ=p.z;b.stT=0;b.stN=mv<.35?(b.stN||0)+1:0;if(b.stN>=2){b.stN=0;b.hunt=0;b.wp=b.ang=b.hold=b.sk=b.sp=null}if(mv<.35){b.nvT=0;b.nvC=0;b.jg=.35;b.jx=Math.random()<.5?1:-1}}
   let dx=gx-p.x,dz=gz-p.z;
   if(b.jg>0){b.jg-=dt;const l=Math.hypot(dx,dz)||1,ox=dx,oz=dz;dx=ox-oz/l*b.jx*2;dz=oz+ox/l*b.jx*2}
   b.g.rotation.y=Math.atan2(dx,dz);
@@ -2045,12 +2045,16 @@ const BOMB_DATA={"plant": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMQAAAAAAA
 for(const k in BOMB_DATA)try{new OfflineAudioContext(1,1,44100).decodeAudioData(Uint8Array.from(atob(BOMB_DATA[k]),c=>c.charCodeAt(0)).buffer).then(b=>BOMB_BUF[k]=b).catch(()=>{})}catch(e){}
 function bombStop(){const o=BOMB_SRC.me;if(o){BOMB_SRC.me=null;try{o.stop()}catch(e){}}}
 function bombSnd(kind,x,z){
+  if(kind==='plant'||kind==='defuse'){ // bot phe bên kia nghe thấy và chạy tới kiểm tra
+    const hx=x===undefined?P.x:x,hz=z===undefined?P.z:z,foe=bots.concat(mates).filter(u=>u.team!==(kind==='plant'?'T':'CT'));
+    hearSound(hx,hz,200,foe);for(const u of foe)if(u.hp>0&&!u.tg)u.hunt=Math.max(u.hunt||0,6);
+  }
   try{
     if(!BOMB_BUF[kind])return;
     actx=actx||new (window.AudioContext||window.webkitAudioContext)();
     const src=actx.createBufferSource(),g=actx.createGain(),pos=x!==undefined&&z!==undefined,own=!pos&&(kind==='plant'||kind==='defuse');
     let out=sfxBus();
-    if(pos){out=sfxOut(x,z,1,12000);if(!out)return}
+    if(pos&&kind!=='plant'&&kind!=='defuse'){out=sfxOut(x,z,1,12000);if(!out)return} // bắt đầu đặt/gỡ: nghe rõ ở mọi khoảng cách
     src.buffer=BOMB_BUF[kind];g.gain.value=.35;src.connect(g);g.connect(out);
     if(own){bombStop();BOMB_SRC.me=src} // tiếng đặt/gỡ của bạn: ngắt được khi buông phím
     src.start();
@@ -2066,9 +2070,9 @@ function announce(text,now){
 function roundGo(){sfx(880,.09,'square',.12);setTimeout(()=>sfx(1320,.16,'square',.12),100);announce('Go!',true)}
 const NADE_CALL={fl:'Flashbang out',sm:'Smoke out',he:'Frag out',mo:'Molotov out',dc:'Decoy out'};
 function sfxOut(x,z,vol,lp){
-  const dx=x-P.x,dz=z-P.z,dist=Math.hypot(dx,dz),R=50;
+  const ear=dead?cam.position:P,dx=x-ear.x,dz=z-ear.z,dist=Math.hypot(dx,dz),R=50;
   if(dist>=R)return null;
-  const ux=dx/(dist||1),uz=dz/(dist||1),rt=ux*Math.cos(yaw)-uz*Math.sin(yaw),fw=-ux*Math.sin(yaw)-uz*Math.cos(yaw);
+  const ux=dx/(dist||1),uz=dz/(dist||1),ey=dead?Math.atan2(-cam.getWorldDirection(new V3()).x,-cam.getWorldDirection(new V3()).z):yaw,rt=ux*Math.cos(ey)-uz*Math.sin(ey),fw=-ux*Math.sin(ey)-uz*Math.cos(ey);
   const g=actx.createGain();g.gain.value=vol*Math.pow(1-dist/R,1.6)*(dist<3?1.3:1);
   const f=actx.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.max(500,(lp||9000)*(fw>0?1:.45)*(1-dist/R*.7));
   g.connect(f);
@@ -2113,6 +2117,7 @@ const MCAT=[[],[0],[1,4],[2,3],[]];
 let bought=[],prevBought=[];
 const SND=[420,480,400,200,160,340];
 // [id,tên,phe,nhóm,giá,sát thương,xuyên giáp,nhịp bắn,đạn,tản đạn,thưởng,tùy chọn]
+const M4S_HS=99/(.7*38); // headshot M4A1-S: 99 khi có mũ (xuyên giáp .7), khoảng 141 khi không mũ
 const WROWS=[
 // [id,tên,phe,nhóm,giá,ST,xuyên giáp,nhịp bắn(s),băng đạn,dự trữ,tản đạn,thưởng hạ,tùy chọn]
 ['glock','Glock-18','T',0,200,30,.47,.15,20,120,.008,700,{single:1}],
@@ -3112,9 +3117,24 @@ function spreadCells(x,y0,z,R,cs,up){
   const out=[],n=Math.ceil(R/cs);
   for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){
     if(Math.hypot(i,j)*cs>R)continue;
-    const cx=x+i*cs,cz=z+j*cs,y=surfY(cx,cz,y0+up);
+    let cx=x+i*cs,cz=z+j*cs,y=surfY(cx,cz,y0+up);
     if(y0-y>DROP)continue;
-    if(aabbs.some(a=>a.h>y0+up&&a.y0<=y+.6&&cx>=a.x0&&cx<=a.x1&&cz>=a.z0&&cz<=a.z1))continue; // ô nằm trong tường
+    const wallAt=(px,pz,fy)=>aabbs.find(a=>a.h>y0+up&&a.y0<=fy+.6&&px>=a.x0&&px<=a.x1&&pz>=a.z0&&pz<=a.z1);
+    const w=wallAt(cx,cz,y);
+    if(w){ // tâm ô nằm trong tường: khói dời ô ra sát mép tường (nếu ô còn một phần ở ngoài), không bỏ trống góc
+      if(cs!==SM_CS)continue;
+      const e=.05,lim=cs*.5+e,xs=[cx],zs=[cz];
+      for(const o of aabbs){ // gom mọi mép tường gần ô để xử lý được cả góc do 2 tường tạo thành
+        for(const v of [o.x0-e,o.x1+e])if(Math.abs(v-cx)<=lim)xs.push(v);
+        for(const v of [o.z0-e,o.z1+e])if(Math.abs(v-cz)<=lim)zs.push(v);
+      }
+      const move=m=>Math.hypot(m[0]-cx,m[1]-cz),far=m=>Math.hypot(m[0]-x,m[1]-z);
+      const q=xs.flatMap(px=>zs.map(pz=>[px,pz])).filter(([px,pz])=>!wallAt(px,pz,surfY(px,pz,y0+up)))
+        .sort((m,n)=>move(m)-move(n)||far(m)-far(n))[0];
+      if(!q)continue;
+      cx=q[0];cz=q[1];y=surfY(cx,cz,y0+up);
+      if(y0-y>DROP)continue;
+    }
     if(cs!==SM_CS&&(i||j)&&segBlocked({x,y:y0+up+.05,z},{x:cx,y:y0+up+.05,z:cz}))continue; // lửa: tường chắn theo đường thẳng từ tâm
     out.push({i,j,x:cx,y,z:cz,d:Math.hypot(i,j)*cs});
   }
@@ -3316,10 +3336,13 @@ const noSave=team=>isPistolRound()||isLastBeforeSwap()||isMatchPoint()||ECOR[tea
 // bất lợi (ít hơn từ 2 người trở lên và còn ≤2), hoặc CT không kịp gỡ bom: bot có súng chính sẽ trốn để giữ súng
 function botSaving(b){
   if(isTDM())return false;
+  const retake=b.team==='CT'&&B.planted&&!roundOver;
+  if(retake&&!aliveN('T'))return false; // T chết hết: phải gỡ, bỏ mọi ý định giữ súng
   if(b.mate&&ORDER==='save')return !roundOver;
   if(roundOver||!(b.lo&&b.lo.pr)||noSave(b.team))return false;
   if(b.team==='T'&&B.planted)return false;
   if(b.team==='CT'&&B.planted&&B.t<(b.kit?5:10)-(b.df||0)+Math.max(0,Math.hypot(B.x-b.g.position.x,B.z-b.g.position.z)-2)/4)return true;
+  if(retake&&aliveN('T')-aliveN('CT')<2)return false; // còn đánh lại được thì không giữ súng (kể cả đã định giữ trước đó)
   if(b.svN)return true;
   const my=aliveN(b.team),en=aliveN(b.team==='T'?'CT':'T');
   const star=saveForStar(b); // giữ súng cho đồng đội mạnh: chịu save sớm hơn
@@ -3367,7 +3390,7 @@ function saveSpot(b){
 function saveIdle(b,dt,navS){
   const p=b.g.position,c=saveSpot(b),now=performance.now();
   if(Math.hypot(c.x-p.x,c.z-p.z)>1){navS(b,c.x,c.z,3.4,dt,c.y);return}
-  if(!c.got){c.got=true;c.until=now+6000+Math.random()*6000}
+  if(!c.got){c.got=true;c.until=now+1500+Math.random()*2000}
   // đang nấp: nhìn về nơi địch có thể tới và quét qua lại
   const f=b.call&&now-b.call.t<6000?b.call:b.lx!==undefined?{x:b.lx,z:b.lz}:SITES[b.site]||SITES[0];
   b.g.rotation.y=Math.atan2(f.x-p.x,f.z-p.z)+Math.sin(now/1100+p.x+p.z)*.8;
@@ -3579,7 +3602,7 @@ function updateBot(b,dt,diff){
       if(botAwp(b))chance=Math.min(awpLv('max'),chance*awpLv('acc'));
       if(Math.random()<chance*sprK){
         const w=b.w,pel=w&&w.pel?Math.min(3,w.pel):1,fall=w&&w.pel?Math.max(.15,1-dist/20):Math.pow(w&&RM[w.cat]||.98,dist/12.7);
-        let dm=(w?w.dmg:30)*pel*fall;const hd=Math.random()<PF.hs;if(hd)dm*=w&&w.k==='m4s'?3.2:4; // sát thương như súng của người chơi
+        let dm=(w?w.dmg:30)*pel*fall;const hd=Math.random()<PF.hs;if(hd)dm*=w&&w.k==='m4s'?M4S_HS:4; // sát thương như súng của người chơi
         if(tg.pl)hurt(dm,b.pn||.6,b.st,botWeapon(b),hd);else botHit(tg,dm,b.pn||.6,b,hd)}
     }
   }else{
@@ -3630,16 +3653,24 @@ function updateBot(b,dt,diff){
       if(!b.wp||b.wpT<=0||Math.hypot(b.wp.x-p.x,b.wp.z-p.z)<1){for(let i=0;i<5;i++){b.wp=B.planted?bombSpot():siteSpot(b.site);if(Math.hypot(b.wp.x-p.x,b.wp.z-p.z)>(B.planted?3:7))break}b.wpT=8}
       navS(b,b.wp.x,b.wp.z,2.8,dt,b.wp.y);
     };
-    if(B.planted&&!isT&&!defOther(b)&&Math.hypot(B.x-p.x,B.z-p.z)<6){b.hunt=0;b.cvT=0}
-    if(botSaving(b))saveIdle(b,dt,navS);
-    else if(!(b.hunt>0)&&!(b.df>0)&&!(b.pr>0)&&botCareful(b,dt,isT)){}
+    // gấp: T chết hết hoặc chỉ còn dư khoảng 8 giây so với thời gian đi tới + gỡ
+    const urgent=B.planted&&!isT&&(!aliveN('T')||B.t<(b.kit?5:10)+Math.hypot(B.x-p.x,B.z-p.z)/3.4+8);
+    if(B.planted&&!isT&&!defOther(b)&&(urgent||Math.hypot(B.x-p.x,B.z-p.z)<6)){b.hunt=0;b.cvT=0;if(urgent)b.waitT=0}
+    const ps=isT&&!B.planted&&!roundOver&&b===planter()?SITES.reduce((m,q)=>Math.hypot(q.x-p.x,q.z-p.z)<Math.hypot(m.x-p.x,m.z-p.z)?q:m):null;
+    if(ps&&(Math.hypot(ps.x-p.x,ps.z-p.z)<ps.r+8||!aliveN('CT')||B.rt<40)){
+      b.site=SITES.indexOf(ps);b.hunt=0;b.cvT=0;b.waitT=0;
+      if(Math.hypot(ps.x-p.x,ps.z-p.z)>ps.r*.6)navS(b,ps.x,ps.z,3.4,dt);
+      else{if(!b.pr)bombSnd('plant',p.x,p.z);b.pr+=dt;if(b.pr>=3.2)plantBomb(p.x,p.z)}
+    }
+    else if(botSaving(b))saveIdle(b,dt,navS);
+    else if(!(b.hunt>0)&&!(b.df>0)&&!(b.pr>0)&&!urgent&&botCareful(b,dt,isT)){}
     else if(b.cvT>0&&b.safe){
       b.cvT-=dt;
       if(Math.hypot(b.safe.x-p.x,b.safe.z-p.z)>.8)navS(b,b.safe.x,b.safe.z,3.2,dt,b.safe.y);
       if(b.lx!==undefined)b.g.rotation.y=Math.atan2(b.lx-p.x,b.lz-p.z);
     }
     else if(b.hunt>0&&b.lx!==undefined&&Math.hypot(b.lx-p.x,b.lz-p.z)>1){if(B.planted&&!isT)botNade(b,B.x,B.z,['fl']);navS(b,b.lx,b.lz,3.2,dt,b.ly)}
-    else if(nd){if(Math.hypot(nd.x-p.x,nd.z-p.z)>1)navS(b,nd.x,nd.z,3.4,dt)}
+    else if(nd){if(b.ndD!==nd){b.ndD=nd;b.ndT=0}if((b.ndT+=dt)>8)(b.ndSkip||(b.ndSkip=new WeakSet())).add(nd);if(Math.hypot(nd.x-p.x,nd.z-p.z)>1)navS(b,nd.x,nd.z,3.4,dt)}
     else if(B.planted&&!isT){
       const bx=B.x-p.x,bz=B.z-p.z,bd=Math.hypot(bx,bz);b.g.rotation.y=Math.atan2(bx,bz);
       if(bd>1.3){if(bd<26)botNade(b,B.x,B.z,['fl']);const wait=bd>12&&bd<20&&B.t>22&&bots.concat(mates).some(u=>u!==b&&u.team==='CT'&&u.hp>0&&Math.hypot(B.x-u.g.position.x,B.z-u.g.position.z)>bd+8);if(!wait)navS(b,B.x,B.z,3.4,dt,B.y);b.df=0}
@@ -4400,7 +4431,7 @@ function trWeapon(){
   if(P.kf||P.nm)return[P.kf?'KNIFE':'GRENADE',[['Damage (front)',P.kf?'60 / 110':'—'],['Damage (back)',P.kf?'130 / 200':'—']]];
   const w=wp(),d=WDEF[w.k];if(!d)return['—',[]];
   const n=d.pel||1,x=n>1?' × '+n:'',rpm=Math.round(60/d.rof);
-  return[d.n,[['Damage: body',Math.round(d.dmg)+x],['Damage: head',Math.round(d.dmg*(d===WDEF.m249?2:d===WDEF.m4s?3.2:4))+x],['Damage: legs',Math.round(d.dmg*.75)+x],
+  return[d.n,[['Damage: body',Math.round(d.dmg)+x],['Damage: head',Math.round(d.dmg*(d===WDEF.m249?2:d===WDEF.m4s?M4S_HS:4))+x],['Damage: legs',Math.round(d.dmg*.75)+x],
     ['Fire rate',rpm+' RPM'],[isTube(d)?'Magazine / reserve shells':'Magazine / spare mags',d.mag+' / '+d.res],['Reload time',d.rl.toFixed(1)+' s'],['Armor penetration',Math.round(Math.min(1,d.pen)*100)+'%'],['Body DPS (no armor)',Math.round(d.dmg*n*rpm/60)]]];
 }
 function trPanel(){
@@ -4820,7 +4851,7 @@ function shoot(){
       }
       seen.add(b);
       if(b.hp<=0){org=h.point.clone().addScaledVector(dir,.05);continue}
-      const head=!!o.userData.head,m2=head?(w.k==='m249'?2:w.k==='m4s'?3.2:4):(o===b.parts[1]?.75:1);
+      const head=!!o.userData.head,m2=head?(w.k==='m249'?2:w.k==='m4s'?M4S_HS:4):(o===b.parts[1]?.75:1);
       // chân và tay không được giáp che (tay = trúng rìa hai bên thân)
       const limb=!head&&(o===b.parts[1]||(o===b.parts[0]&&Math.abs(b.g.worldToLocal(h.point.clone()).x)>.21)),ap=limb?1:w.pen;
       const fall=pel>1?Math.max(.15,1-travel/20):Math.pow(RM[w.cat]||.98,travel/12.7),dmg=w.dmg*m2*fall*mul;
@@ -6328,7 +6359,7 @@ function hitBot(b,dmg,pen,own,x,z,src,who,head,fl){
   const same=att&&(isGG()?att===b.st:b.mate?ROS.me.includes(att):ROS.en.includes(att)),cr=att&&!same?att:null;
   if(same&&isTDM())return;
   b.hp-=dealDamage(b,dmg,pen,head);if(own==='P'||own==='PK'){trDmg(b,h0-Math.max(0,b.hp),head);repAdd(b.st,'g',Math.min(h0,h0-b.hp))}credit(b,cr,h0-Math.max(0,b.hp),src);if(cr===ROS.me[0]&&(src==='he'||String(src).startsWith('im_')||src==='mo'))RT.ut+=h0-Math.max(0,b.hp);
-  if(x!==undefined){b.hunt=3;b.ly=null;b.lx=x+(Math.random()-.5)*12;b.lz=z+(Math.random()-.5)*12}
+  if(x!==undefined){b.hunt=3;b.ly=null;b.lx=x+(Math.random()-.5)*12;b.lz=z+(Math.random()-.5)*12;const n=nearNode(b.lx,b.lz);if(n){b.lx=n.x;b.lz=n.z}}
   if(b.hp<=0){if((own==='P'||own==='PK')&&!b.mate){if(own==='PK')sess.kn++;kills++;killReward(own==='PK'?1500:300)}else if((own==='P'||own==='PK')&&b.mate){P.money=Math.max(0,P.money-300);showMsg('You killed a teammate! −$300',1800)}botDown(b,cr,own==='PK'?'knife':src,!!head,att,fl)}
 }
 function puff(p,r,col,life){
@@ -6336,8 +6367,8 @@ function puff(p,r,col,life){
   m.material.userData.own=true;m.position.copy(p);m.scale.setScalar(.3);scene.add(m);fxs.push({m,t:life,L:life,r});
 }
 // HE: sát thương theo khoảng cách từ điểm nổ tới điểm gần nhất trên trục thân (model cao 1,8 m), bỏ qua giáp
-// HE_CURVE: sát thương tại 0 / 0,7 / 1,4 / 2,1 / 2,8 / 3,5 m, ở giữa thì giảm đều
-const HE_CURVE=[75,50,30,15,5,0],HE_STEP=.7,HE_R=3.5,HE_BODY=1.8;
+// HE_CURVE: sát thương tại 0 / 1,2 / 2,4 / 3,6 / 4,8 / 6 m, ở giữa thì giảm đều
+const HE_CURVE=[75,50,30,15,5,0],HE_STEP=1.2,HE_R=6,HE_BODY=1.8;
 function heDmg(d){if(d>=HE_R)return 0;const i=Math.min(HE_CURVE.length-2,Math.floor(d/HE_STEP));return HE_CURVE[i]+(HE_CURVE[i+1]-HE_CURVE[i])*(d/HE_STEP-i)}
 function boom(g){
   skNade(g);
@@ -6387,7 +6418,7 @@ function utilTick(dt){
     if(g.t<=0){gren.splice(gren.indexOf(g),1);boom(g)}
   }
   smokes=smokes.filter(m=>{m.t-=dt;m.age+=dt;if(m.t<=0){rmFx(m.m);return false}smokeAnim(m,dt);m.mat.opacity=Math.min(1,m.t/2);return true});
-  {let el=window.__smk;if(!el){el=window.__smk=document.createElement('div');el.className='hud';el.style.cssText='inset:0;background:#bcc2ca;opacity:0;transition:opacity .2s;pointer-events:none';const fl=$('flash');fl.parentNode.insertBefore(el,fl)}
+  {let el=window.__smk;if(!el){el=window.__smk=document.createElement('div');el.className='hud';el.style.cssText='inset:0;background:#bcc2ca;opacity:0;transition:opacity .2s;pointer-events:none';const rd=$('radar');rd.parentNode.insertBefore(el,rd)}
    el.style.opacity=(!dead&&smokes.some(m=>inSmoke(m,cam.position.x,cam.position.y,cam.position.z)))?.97:0}
   fires=fires.filter(f=>{
     douse(f);f.t-=dt;f.k-=dt;if(f.t<=0||!f.cells.length){rmFx(f.m);f.mat.dispose();return false}
@@ -6465,14 +6496,17 @@ function dropLoot(b){
   if(KR.on)return; // knife round: bot chết không rớt súng
   const p=b.g.position,lo=b.lo;
   const gk=lo&&WDEF[lo.pr]?lo.pr:(lo&&lo.pi)||(b.team==='T'?'glock':'usp');
-  if(WDEF[gk]){const w=mk(gk);w.res=Math.floor(w.res/2);w.sk=b.skk||false;w.skf=rollFloat();addDrop({w},p.x,p.z)}
+  if(WDEF[gk]){const w=mk(gk);w.sk=b.skk||false;w.skf=rollFloat();addDrop({w},p.x,p.z)}
   if(b.ut)addDrop({n:b.ut},p.x+.5,p.z+.3);
   if(b.team==='CT'&&b.kit){b.kit=false;addDrop({kit:true},p.x-.45,p.z-.3)}
 }
+const sameGun=d=>!!d.w&&!!P.slots[d.w.cat===0?0:1]&&P.slots[d.w.cat===0?0:1].k===d.w.k;
+const hasFlash=d=>d.n==='fl'&&P.ng.fl>0;
+const fillGun=w=>{w.ammo=w.mag;w.res=WDEF[w.k].res};
 function nearDrop(){
   let best=null,bd=2;const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
   for(const d of drops){
-    if(d.t>0||(d.bomb&&side!=='T')||(d.kit&&(side!=='CT'||P.kit)))continue;
+    if(d.t>0||(d.bomb&&side!=='T')||(d.kit&&(side!=='CT'||P.kit))||sameGun(d)||hasFlash(d))continue;
     const dx=d.x-P.x,dz=d.z-P.z,dist=Math.hypot(dx,dz);
     if(dist<bd&&(dist<.9||(dx*fx+dz*fz)/dist>.3)){best=d;bd=dist}
   }
@@ -6489,9 +6523,9 @@ function autoPickup(){
     if(d.kit){if(side!=='CT'||P.kit)continue;P.kit=true}
     else if(d.w){
       const slot=d.w.cat===0?0:1;if(!CFG.autoGun||P.slots[slot])continue;
-      P.slots[slot]=d.w;if(!P.slots[P.cur])P.cur=slot;
+      fillGun(d.w);P.slots[slot]=d.w;if(!P.slots[P.cur])P.cur=slot;
     }else{
-      if(!CFG.autoNade||P.ng[d.n]>0||!canNade(d.n))continue;
+      if(!CFG.autoNade||hasFlash(d)||!canNade(d.n))continue;
       P.ng[d.n]++;if(!(P.ng[P.sel]>0))P.sel=d.n;
     }
     scene.remove(d.m);drops.splice(drops.indexOf(d),1);sfx(600,.08,'sine',.06);hud();renderShop();
@@ -6503,7 +6537,7 @@ function nadeWant(b){
   if(!b.lo||!b.lo.nd||b.lo.nd.length>=4)return null;
   let best=null,bd=14;
   for(const d of drops){
-    if(d.t>0||!d.n)continue;
+    if(d.t>0||!d.n||(b.ndSkip&&b.ndSkip.has(d)))continue;
     if(b.lo.nd.filter(x=>x===d.n).length>=(NLIM[d.n]||1))continue;
     const dist=Math.hypot(d.x-b.g.position.x,d.z-b.g.position.z);
     if(dist<bd){bd=dist;best=d}
@@ -6528,11 +6562,12 @@ function tryPickup(dd){
   if(d.kit){
     if(side!=='CT'||P.kit)return false;P.kit=true;showMsg('Picked up a Defuse Kit',1000);
   }else if(d.w){
+    if(sameGun(d)){showMsg('You already have a '+d.w.n,1200);return false}
     const slot=d.w.cat===0?0:1,old=P.slots[slot];
-    if(old&&old.k===d.w.k)return false;
     if(old){addDrop({w:old},P.x-Math.sin(yaw)*.8,P.z-Math.cos(yaw)*.8);drops[drops.length-1].own=true}
-    P.slots[slot]=d.w;P.cur=slot;P.nm=false;P.kf=false;P.c4=false;reloadT=0;gunLook();
+    fillGun(d.w);P.slots[slot]=d.w;P.cur=slot;P.nm=false;P.kf=false;P.c4=false;reloadT=0;gunLook();
   }else{
+    if(hasFlash(d)){showMsg('You can’t pick up a second Flashbang',1200);return false}
     if(!canNade(d.n)){showMsg('You can’t carry any more '+nname(d.n),1200);return false}
     P.ng[d.n]++;
   }
@@ -8846,7 +8881,7 @@ const DEVLOG=[
     ['Universal key','Removed. Keys you still had are refunded at $67.50 each.'],
     ['Crates','All crates, case keys, the Sticker Capsule and the Gem Case are cheaper.'],
     ['Selling','In Select sell, pick whole rarities at once. Locked and equipped skins are left out.'],
-    ['Skin picker','Adds Factory New items only. Float reroll is removed.'],
+    ['Skin picker','Adds Factory New items only, one of each: owned items show Already owned. Float reroll is removed.'],
     ['Knife prices','Butterfly is 30% cheaper. Karambit is worth twice as much.'],
     ['Rating','Rating is now scored round by round and averaged, with eco-adjusted kills, deaths and damage.'],
     ['Language','Multiplayer, viewer and help texts are now in English.'],
@@ -8855,10 +8890,10 @@ const DEVLOG=[
     ['Fullscreen','Press F11 to toggle fullscreen.'],
     ['Smaller file','Menu music and MVP anthems are compressed further, so the game file is much smaller.'],
     ['Performance','Automatic resolution scaling on the native setting and less drawing behind menus.'],
-    ['MVP anthems','Five 7-second anthems, ending as the next round starts, play when you are the round or match MVP: Victory, Love Me Again, It’s My Life, Heroes Tonight and What I’ve Done. Choose one, set its volume or turn it off in Settings → Audio.'],
+    ['MVP anthems','Thirteen 7-second anthems, ending as the next round starts, play when you are the round or match MVP: Victory, Love Me Again, It’s My Life, Heroes Tonight, What I’ve Done, Think About It, Levels, The Nights, Clarity (Nightcore), Bury The Light, Safe and Sound, CHÚNG TA LÀ PHẠM NHẬT VƯỢNG and Rather Be. Choose one, set its volume or turn it off in Settings → Audio.'],
     ['Loading screen','New loading screen with a progress bar that shows what the game is loading.'],
     ['Credits','New CREDITS tab thanking our Golden and Silver supporters.'],
-    ['Ping','One command key: Z or middle mouse pings a location at once. The ping wheel, the H team command menu (including asking for a saved gun) and the J, K, L bot orders in matches are removed.'],
+    ['Ping','One command key: Z or middle mouse pings a location at once. The ping wheel, the H team command menu and the J, K, L bot orders in matches are removed.'],
     ['Ping accuracy','Pinging the floor from high ground now lands where you aim, and markers sit at the height of the point you ping.'],
     ['Ammo display','Spare magazines now show as a number only, for example 3.'],
     ['Nationality','Players who have not chosen a nationality now show a “?” flag.'],
@@ -8870,7 +8905,7 @@ const DEVLOG=[
     ['Karambit','The second inspect animation has been removed.'],
     ['Bot teammates','Teammates and enemies now follow the same rules for picking up grenades, buying armor and splitting between sites.'],
     ['Saving guns','Bots try harder to keep an AWP, M4 or AK. They remember where they and their team have walked and use those places to hide, away from known danger.'],
-    ['HE grenade','Blast radius up from 2.5 m to 3.5 m. Damage: 75 at the centre, 50 at 0.7 m, 30 at 1.4 m, 15 at 2.1 m, 5 at 2.8 m.'],
+    ['HE grenade','Blast radius up from 2.5 m to 6 m. Damage: 75 at the centre, 50 at 1.2 m, 30 at 2.4 m, 15 at 3.6 m, 5 at 4.8 m.'],
     ['Charging on draw','SMGs and rifles are now charged as you draw them. You can fire once the pull is finished.'],
     ['Reload animations','New per-weapon reload poses for pistols, SMGs, rifles and auto-snipers, modelled on CS2.'],
     ['Charging hands','The hand now turns palm down when charging. On SMGs and rifles it reaches over the top, with the forearm coming from the lower left.'],
@@ -8879,7 +8914,25 @@ const DEVLOG=[
     ['No drop glow','Dropped grenades, the C4 and Defuse Kits no longer have a glowing ring.'],
     ['C4 on the minimap','A C4 icon replaces the “C4” text for a dropped bomb, and marks the teammate carrying it. Attackers only.'],
     ['C4 carrier','A bomb icon at the bottom right of the avatar shows who on your team has the C4.'],
-    ['C4 auto pickup','Attackers now pick up the C4 by walking over it. If you drop it yourself, move away before picking it up again.']
+    ['C4 auto pickup','Attackers now pick up the C4 by walking over it. If you drop it yourself, move away before picking it up again.'],
+    ['New skin','M4A4 The Predator, a Covert skin in the Aurum Case.'],
+    ['Removed skin','The MP5 Silence skin in the Industrial Case is gone. Owners are refunded.'],
+    ['Ask for a gun','Ask a teammate for a saved gun with the button in the buy menu or the H key. Not available online yet.'],
+    ['Teammate tags','Living teammates show their name and HP through walls. Not in Gun Game or Deathmatch.'],
+    ['Picking up guns','You cannot pick up a gun you are already holding, with or without a skin, and no pickup prompt is shown for it.'],
+    ['Picked-up ammo','Guns you pick up now come with a full magazine and full spare magazines. Guns dropped by bots no longer have half their spares.'],
+    ['Flashbang pickup','You can no longer pick up a second Flashbang. You can still buy two.'],
+    ['M4A1-S headshot','Headshot damage is now 99 against a helmet and about 141 without one.'],
+    ['Climbing','Holding Jump and Forward no longer climbs onto blocks.'],
+    ['Ladder fix','Reaching the top of a ladder now puts you on the platform above.'],
+    ['Bot movement','Bots hop over low obstacles, climb ladders and sometimes keep watch from the top.'],
+    ['Bot difficulty','Bot reaction, headshot rate and accuracy now scale with 18 Premier rank tiers. Exhibition uses the level you pick.'],
+    ['AWP bots','Bots with an AWP must turn and scope in before firing, and are less accurate at lower levels.'],
+    ['Bomb play','Bots rush the defuse when time is short, stop saving while a retake is still winnable, and enemies come to check when they hear a plant or defuse.'],
+    ['Lurkers','A lurking bot now watches the other side briefly, then rejoins the team.'],
+    ['Smoke','Smoke now reaches right up to walls, and the radar stays visible while you are inside it.'],
+    ['Buy menu layout','The buy menu sits below the top HUD and fits the screen. The dropped weapons panel is smaller.'],
+    ['Spectator sound','After you die, sounds are heard from the camera you are watching.']
   ]},
   {v:'0.05',date:'01/01/2027',title:'1v1 viewer, timeouts, smarter bots and new skins',items:[
     ['1v1 viewer','Join a 1v1 room as a viewer (up to 4). See both players’ views, a utility camera and their stats, 3 s behind the match.'],
@@ -9657,6 +9710,23 @@ radarDraw=wrap(radarDraw,function(f,a){f.apply(this,a);if(TR)return;const c=$('r
 shoot=wrap(shoot,function(f,a){const k=wp().k,r=f.apply(this,a);if(k==='awp'){setZoom(0);const w=wp();for(const [ms,fq] of [[450,1800],[650,900],[950,2400]])setTimeout(()=>{if(running&&!dead&&wp()===w)sfxN(.06,.3,fq,undefined,undefined,4)},ms)}if(k==='awp')awpReport(side==='T'?'CT':'T',P.x+(Math.random()-.5)*2,P.z+(Math.random()-.5)*2,P.gy,PL,true);return r});
 hitBot=wrap(hitBot,function(f,a){const b=a[0],own=a[3],src=a[6];if(own==='P'&&src&&src.k==='awp')awpReport(b.team,P.x,P.z,P.gy,PL);return f.apply(this,a)});
 botHit=wrap(botHit,function(f,a){const t=a[0],att=a[3];if(t!==P&&att&&att.w&&att.w.k==='awp')awpReport(t.team,att.g.position.x,att.g.position.z,att.gy,att);return f.apply(this,a)});
+// ---- Tên và máu đồng đội, hiện xuyên tường ----
+let MT=null;const mtV=new THREE.Vector3();
+function mateTags(){
+  if(!MT){MT=document.createElement('div');MT.className='hud';MT.style.cssText='inset:0;overflow:hidden';const rd=$('radar');rd.parentNode.insertBefore(MT,rd)}
+  const list=TR||isGG()||(ARC&&ARC.m==='dm')?[]:mates.filter(b=>b.hp>0);
+  while(MT.children.length<list.length){const e=document.createElement('div');e.style.cssText='position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;font-size:12px;line-height:1.3';MT.appendChild(e)}
+  cam.updateMatrixWorld();
+  [...MT.children].forEach((e,i)=>{
+    const b=list[i];e.style.display='none';if(!b)return;
+    const p=b.g.position;if(Math.hypot(p.x-cam.position.x,p.z-cam.position.z)<1.2)return; // đang xem qua mắt người này
+    mtV.set(p.x,p.y+2.15,p.z).project(cam);if(mtV.z>1||Math.abs(mtV.x)>1||Math.abs(mtV.y)>1)return;
+    const hp=Math.ceil(b.hp),t=(b.st?b.st.nm:'?')+' · '+hp+' HP';
+    if(e.textContent!==t)e.textContent=t;
+    e.style.color=hp>50?'#9dff8a':hp>25?'#ffd45a':'#ff6b6b';e.style.left=(mtV.x+1)*50+'%';e.style.top=(1-mtV.y)*50+'%';e.style.display='block';
+  });
+}
+update=wrap(update,function(f,a){f.apply(this,a);mateTags()});
 startRound=wrap(startRound,function(f,a){AWPI.T=AWPI.CT=null;return f.apply(this,a)});
 // Team Deathmatch: thắng theo mốc kill hoặc theo thời gian (chọn ở màn chế độ). Gun Game: mỗi kill đổi súng.
 const LADDER=['usp','glock','tec9','deagle','sawed','mac10','ump','mp7','famas','m4','galil','m4s','ak','aug','awp','knife'];
@@ -9818,11 +9888,14 @@ function planGoal(b,dt){
   const Q=PLAN.T;if(!Q||!Q.m.has(b)||B.planted)return null;
   const role=Q.m.get(b),st=styleOf(b.st.nm),p=b.g.position,face=SITES[Q.site];
   const at=(pt,sp,f)=>({x:pt.x,z:pt.z,y:pt.y,sp,fx:(f||face).x,fz:(f||face).z});
-  if(role==='lurk'){ // lurker: đi chậm phía site còn lại, sau đó đánh bọc đường xoay của CT
-    const other=mapAngles().site[1-Q.site],flank=mapAngles().site[Q.site].CT[0];
-    if(!Q.go||Q.t-Q.go<10)return other.T[0]?at(other.T[0],3,SITES[1-Q.site]):null;
-    if(!flank||Math.hypot(flank.x-p.x,flank.z-p.z)<3||Q.t-Q.go>30){Q.m.delete(b);return null}
-    return at(flank,3);
+  if(role==='lurk'){ // lurker: canh phía site còn lại một lúc ngắn rồi nhập lại đội
+    const pt=mapAngles().site[1-Q.site].T[0];
+    if(!Q.lk)Q.lk=new Map();
+    if(pt&&!Q.lk.has(b)&&Math.hypot(pt.x-p.x,pt.z-p.z)<3)Q.lk.set(b,Q.t); // lúc tới chỗ canh
+    const join=!pt||b===B.holder||aliveN('T')<=3||Q.t>18||(Q.go&&Q.t-Q.go>4)||(Q.lk.has(b)&&Q.t-Q.lk.get(b)>5);
+    if(!join)return at(pt,3,SITES[1-Q.site]);
+    Q.m.set(b,'main');Q.lane.delete(b);b.site=Q.site;b.esc=true;b.wp=b.ang=null;
+    return at(Q.main||face,3.4);
   }
   const L=Q.lane.get(b);
   // đi theo đường vòng của hướng được giao, tới điểm tập kết thì đứng canh vào site
