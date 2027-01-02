@@ -724,7 +724,7 @@ function floorPatch(x,z,w,d,color,y){
   m.rotation.x=-Math.PI/2;m.position.set(x,y||.01,z);scene.add(m);mapObjs.push(m);
 }
 // hộp: y0 = đáy, h = đỉnh; st = đứng/đi lên được trên mặt (bậc thang, sàn lầu, bệ cửa sổ)
-const ROOF_UP=2,CLIMB_MAX=4.1; // nâng nóc thêm 2m · không leo được khối cao hơn mức này
+const ROOF_UP=2; // nâng nóc thêm 2m
 function addBox(x,z,w,d,h,color,o){
   o=o||{};const y0=o.y0||0;if(h>=4.5)h+=ROOF_UP; // nâng nóc nhà/tường cao
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h-y0,d),new THREE.MeshLambertMaterial({color}));
@@ -1832,8 +1832,6 @@ const isBox=a=>a.y0===0&&a.h>=.25&&a.h<=3.25&&a.x1-a.x0<=8&&a.z1-a.z0<=8;
 function boxTop(x,z,fy){let g=0;for(const a of aabbs)if(isBox(a)&&a.h>g&&a.h<=fy+.25&&Math.hypot(x-Math.max(a.x0,Math.min(x,a.x1)),z-Math.max(a.z0,Math.min(z,a.z1)))<.4)g=a.h;return g}
 // mặt trên của BẤT KỲ khối nào (kể cả tường cao, khối lơ lửng) đều đứng được
 function topAt(x,z,fy){let g=0;for(const a of aabbs)if(a.h>g&&a.h<=fy+.25&&Math.hypot(x-Math.max(a.x0,Math.min(x,a.x1)),z-Math.max(a.z0,Math.min(z,a.z1)))<.4)g=a.h;return g}
-// mép khối thấp nhất phía trước mà tay với tới được (để leo)
-function ledgeAt(x,z,fy){let r=null;for(const a of aabbs)if(a.h<=CLIMB_MAX&&a.h>fy-.05&&a.y0<=fy+.3&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1&&(!r||a.h<r.h))r=a;return r}
 // trần: đáy khối lơ lửng chặn đầu khi nhảy/leo
 function ceilAt(x,z,head){let c=1e9;for(const a of aabbs)if(a.y0>=head-.08&&a.y0<c&&x>a.x0-.25&&x<a.x1+.25&&z>a.z0-.25&&z<a.z1+.25)c=a.y0;return c}
 const jumpVel=()=>6; // nhảy cao cố định ~1m, không tự bật cao trước box lớn
@@ -3085,7 +3083,7 @@ function netPush(b,x,y,z,r){const q=b.nb||(b.nb=[]),l=q[q.length-1];
   if(!l||Math.hypot(x-l.x,z-l.z)>5){q.length=0;b.g.position.set(x,y,z);b.g.rotation.y=r;b.gy=y;b.px=x;b.pz=z} // hồi sinh / dịch chuyển: nhảy thẳng
   q.push({t:performance.now(),x,y,z,r});if(q.length>20)q.shift()}
 function netStep(b,dt){const q=b.nb;
-  if(q&&q.length){const t=performance.now()-100;while(q.length>1&&q[1].t<=t)q.shift();
+  if(q&&q.length){const t=performance.now()-150;while(q.length>1&&q[1].t<=t)q.shift();
     const a=q[0],c=q[1]||a,u=c.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(c.t-a.t))):0,L=(i,j)=>i+(j-i)*u;
     b.g.position.x=L(a.x,c.x);b.g.position.z=L(a.z,c.z);b.gy=L(a.y,c.y);b.g.position.y=b.gy;
     b.g.rotation.y=a.r+Math.atan2(Math.sin(c.r-a.r),Math.cos(c.r-a.r))*u}
@@ -3095,7 +3093,7 @@ function animBot(b,dt){
   const p=b.g.position;
   if(b.px===undefined){b.px=p.x;b.pz=p.z}
   const m=Math.hypot(p.x-b.px,p.z-b.pz);b.px=p.x;b.pz=p.z;
-  const sp=dt>0?m/dt:0,k=Math.min(1,sp/3);
+  const sp=dt>0?Math.min(8,m/dt):0;b.spd=(b.spd||0)+(sp-(b.spd||0))*Math.min(1,dt*8);const k=Math.min(1,b.spd/3);
   b.ph+=m*4.5;
   const s=Math.sin(b.ph)*.8*k,c=Math.cos(b.ph);
   b.legL.rotation.x=s;b.legR.rotation.x=-s;
@@ -3409,8 +3407,8 @@ function botCareful(b,dt,isT){
   const now=performance.now(),p=b.g.position,D=DANGER[b.team];
   for(const u of bots.concat(mates)){if(u.hp>0)u.dzDone=false;else if(!u.dzDone){u.dzDone=true;DANGER[u.team].push({x:u.g.position.x,y:u.gy||0,z:u.g.position.z,t:now})}}
   while(D.length&&(now-D[0].t>9000||D[0].t>now))D.shift();
-  if(b.px!==undefined){const mx=p.x-b.px,mz=p.z-b.pz,m=Math.hypot(mx,mz);if(m>.004&&m<1){b.mx=mx/m;b.mz=mz/m}}
-  b.px=p.x;b.pz=p.z;
+  if(b.cpx!==undefined){const mx=p.x-b.cpx,mz=p.z-b.cpz,m=Math.hypot(mx,mz);if(m>.004&&m<1){b.mx=mx/m;b.mz=mz/m}}
+  b.cpx=p.x;b.cpz=p.z;
   const team=bots.concat(mates).filter(u=>u!==b&&u.team===b.team&&u.hp>0),has=k=>b.lo&&b.lo.nd&&b.lo.nd.includes(k);
   // chặn lối: CT ném khói/lửa vào hướng địch được báo; T sau khi đặt bom đốt chỗ bom khi nghe tiếng gỡ
   if(now>BLOCKT[b.team]&&!(b.cdN>0)){
@@ -3473,6 +3471,13 @@ function botDefuse(b,dt){
 }
 // Xoay người có giới hạn tốc độ (rad/s). AI chỉ đặt hướng MUỐN nhìn (b.tw), thân người quay dần tới đó
 const TURN_FIGHT=9,TURN_ALERT=6,TURN_CALM=3.5;
+// ---- Cân bằng bot cầm AWP: mỗi cặp là [level 1, level 10], level ở giữa chia đều ----
+const AWPB={turn:[2.5,6],   // tốc độ xoay khi giao tranh (rad/s), súng khác là 9
+  scope:[.8,.3],            // giây ngắm thêm sau phản xạ (+ ngẫu nhiên tới .25)
+  acc:[.55,.9],             // hệ số độ chính xác
+  max:[.2,.55]};           // xác suất trúng tối đa mỗi phát
+const awpLv=k=>{const[a,z]=AWPB[k];return a+(z-a)*(botLv()-1)/9};
+const botAwp=b=>!!b.w&&b.w.k==='awp';
 function turnBegin(b){
   const r=b.g.rotation.y;
   if(b.yw===undefined)b.yw=b.tw=r;
@@ -3480,7 +3485,7 @@ function turnBegin(b){
 }
 function turnEnd(b,dt){
   if(b.g.rotation.y!==b.yw)b.tw=b.g.rotation.y;
-  const d=Math.atan2(Math.sin(b.tw-b.yw),Math.cos(b.tw-b.yw)),m=(b.alert>0?TURN_FIGHT:b.hunt>0?TURN_ALERT:TURN_CALM)*dt;
+  const d=Math.atan2(Math.sin(b.tw-b.yw),Math.cos(b.tw-b.yw)),m=(b.alert>0?(botAwp(b)?awpLv('turn'):TURN_FIGHT):b.hunt>0?TURN_ALERT:TURN_CALM)*dt;
   b.g.rotation.y=b.yw+=Math.max(-m,Math.min(m,d));
 }
 function updateBot(b,dt,diff){
@@ -3517,6 +3522,7 @@ function updateBot(b,dt,diff){
   const tg=b.bl<=0&&b.tg&&(b.tg.pl?!dead:b.tg.hp>0)?b.tg:null;
   b.hunt=Math.max(0,b.hunt-dt);
   if(b.bl>.3&&!b.df){
+    b.awTg=null;
     if(b.blA===undefined)b.blA=b.g.rotation.y+Math.PI+(Math.random()-.5)*2;
     const ox=p.x,oz=p.z;stepB(b,Math.sin(b.blA),Math.cos(b.blA),3,dt);
     if(Math.hypot(p.x-ox,p.z-oz)<dt)b.blA+=1.6;
@@ -3526,6 +3532,8 @@ function updateBot(b,dt,diff){
   if(tg){
     const q=tg.pl?PL:tg.g.position,dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);
     if(b.alert===0)b.rx=PF.flick?PF.flick*Math.min(1,angDiff(Math.atan2(dx,dz),b.g.rotation.y)/1.2)+Math.random()*.02:0; // tâm đặt sẵn đúng góc thì bắn nhanh hơn
+    if(b.awTg!==tg){b.awTg=tg;b.awT=0;b.awD=awpLv('scope')+Math.random()*.25} // đổi mục tiêu thì phải ngắm lại
+    b.awT+=dt;
     b.alert+=dt;if(pro){b.had=true;if(b.alert>PF.comm)callOut(b,q)}b.hunt=PF.hunt;b.df=0;b.pr=0;b.lx=q.x;b.lz=q.z;b.ly=q.y;
     if(holdsAwp(tg))awpReport(b.team,q.x,q.z,q.y,tg.pl?PL:tg);
     // lùi về góc an toàn rồi peek lại: khi máu thấp hoặc ngẫu nhiên lúc đang giao tranh xa
@@ -3550,7 +3558,7 @@ function updateBot(b,dt,diff){
       else{launch(b.ut,from,vel,b.team,b.st);if(b.lo&&b.lo.nd){b.lo.nd.shift();b.ut=b.lo.nd[0]||null}else b.ut=null;b.cdN=5}
     }
     const RO=roleMod(b,PF);
-    if(wlk<=0&&b.alert>PF.react*RO.re+(b.rx||0)&&b.cd<=0&&(!sv||dist<30)&&angDiff(Math.atan2(dx,dz),b.yw)<.4){ // chỉ bắn khi đã quay về phía địch
+    if(wlk<=0&&b.alert>PF.react*RO.re+(b.rx||0)&&b.cd<=0&&(!sv||dist<30)&&(!botAwp(b)||b.awT>=PF.react*RO.re+b.awD)&&angDiff(Math.atan2(dx,dz),b.yw)<(botAwp(b)?.12:.4)){ // chỉ bắn khi đã quay về phía địch
       b.cd=Math.max(b.w?b.w.rof:.1,(PF.ivl+Math.random()*PF.rnd)*.7); // không bao giờ bắn nhanh hơn tốc bắn thật của súng
       // súng liên thanh: bot sấy cả loạt đúng tốc bắn (gần thì dài, xa thì ngắn) rồi mới nghỉ
       let sprK=1;
@@ -3568,12 +3576,14 @@ function updateBot(b,dt,diff){
       const rmp=Math.min(1,.8+round*.02);
       let chance=Math.max(PF.lo,Math.min(PF.hi,(.6-dist*(PF.role==='awp'&&b.w&&b.w.cat===3?.006:.015))*PF.acc*rmp))*RO.acc*BOT_AIM*(1-(1-moveAcc(mvSp))*(PF.cs==null?1:PF.cs));
       if(tg.pl){const mvF=Math.min(.35,Math.hypot(P.vx||0,P.vz||0)/8*.35);chance*=1-mvF*PF.mvr}
+      if(botAwp(b))chance=Math.min(awpLv('max'),chance*awpLv('acc'));
       if(Math.random()<chance*sprK){
         const w=b.w,pel=w&&w.pel?Math.min(3,w.pel):1,fall=w&&w.pel?Math.max(.15,1-dist/20):Math.pow(w&&RM[w.cat]||.98,dist/12.7);
         let dm=(w?w.dmg:30)*pel*fall;const hd=Math.random()<PF.hs;if(hd)dm*=w&&w.k==='m4s'?3.2:4; // sát thương như súng của người chơi
         if(tg.pl)hurt(dm,b.pn||.6,b.st,botWeapon(b),hd);else botHit(tg,dm,b.pn||.6,b,hd)}
     }
   }else{
+    b.awTg=null;
     b.alert=0;b.sprN=0;
     if(b.had){b.had=false;if(pro>=3&&Math.random()<.6)b.ang=null} // đã lộ vị trí: đổi góc
     if(!botSaving(b)&&!(b.df>0)&&!(b.pr>0))awpUtil(b);
@@ -7092,9 +7102,6 @@ function update(dt){
   if(hold('jump')&&P.y===0&&!hold('crouch')&&frz<=0)P.vy=jumpVel();
   const head0=P.gy+P.y+HEAD;
   P.vy-=18*dt;P.y=Math.max(0,P.y+P.vy*dt);if(P.y===0&&P.vy<0)P.vy=0;
-  if(hold('jump')&&hold('fwd')&&!hold('crouch')&&frz<=0){ // giữ Nhảy + Tiến vào tường để leo lên
-    const fa=P.gy+P.y,a=ledgeAt(P.x-Math.sin(yaw)*.7,P.z-Math.cos(yaw)*.7,fa);
-    if(a){P.y=Math.max(P.y,Math.min(a.h+.05,fa+4.5*dt)-P.gy);P.vy=0}}
   {const c=ceilAt(P.x,P.z,head0);if(P.gy+P.y+HEAD>c){P.y=Math.max(0,c-HEAD-P.gy);if(P.vy>0)P.vy=0}}
   {const e=((MAPD&&MAPD.half)||46)-.5;P.x=Math.max(-e,Math.min(e,P.x));P.z=Math.max(-e,Math.min(e,P.z))} // không đi ra khỏi map
   { // leo thang dây: giữ tiến để leo lên, lùi để tụt xuống
